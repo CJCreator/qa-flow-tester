@@ -1,4 +1,5 @@
 import path from 'path';
+import { envInt } from './env.js';
 import type { BrowserContext, Page } from 'playwright';
 import type {
   TestCase,
@@ -380,10 +381,8 @@ export const MAX_TEST_WORKERS = 8;
  * How many test workers a Check-up uses (ADR 0048): RUNNER_TEST_WORKERS when it is a whole number from 1 to
  * MAX_TEST_WORKERS; otherwise 4 on a local runner and 1 on the hosted copy.
  */
-export function testWorkerCount(raw: string | undefined, hosted: boolean): number {
-  const n = raw !== undefined && /^\s*\d+\s*$/.test(raw) ? Number(raw) : NaN;
-  if (Number.isInteger(n) && n >= 1) return Math.min(n, MAX_TEST_WORKERS);
-  return hosted ? 1 : 4;
+export function testWorkerCount(env: Record<string, string | undefined>, hosted: boolean): number {
+  return envInt(env, 'RUNNER_TEST_WORKERS', { default: hosted ? 1 : 4, min: 1, max: MAX_TEST_WORKERS });
 }
 
 /**

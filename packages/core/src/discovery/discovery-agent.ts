@@ -1,5 +1,6 @@
 import { promises as fs } from 'fs';
 import path from 'path';
+import { envInt } from '../env.js';
 import type { BrowserContext } from 'playwright';
 import type {
   ProductProfile,
@@ -454,9 +455,7 @@ export class DiscoveryAgent {
     // A site we don't own: honour its robots.txt and pause between pages. A live site: send nothing.
     const targetOrigin = new URL(options.targetUrl);
     const ownMachine = isPrivateHost(targetOrigin.hostname);
-    // A value that is not a positive number would make the deadline NaN, and the crawl would never time out.
-    const envMinutes = Number(process.env.QA_DISCOVERY_MAX_MINUTES);
-    const defaultBudgetMinutes = Number.isFinite(envMinutes) && envMinutes > 0 ? envMinutes : 20;
+    const defaultBudgetMinutes = envInt(process.env, 'QA_DISCOVERY_MAX_MINUTES', { default: 20, min: 1 });
     const deadlineAt = options.deadlineAt ?? Date.now() + defaultBudgetMinutes * 60 * 1000;
 
     const robots = ownMachine ? undefined : await RobotsPolicy.fetch(targetOrigin.origin, ROBOTS_USER_AGENT_TOKEN);

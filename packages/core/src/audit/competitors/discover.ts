@@ -19,6 +19,7 @@ import { checkAuditAddress, type AuditAddressResult } from '../crawl/reachabilit
 import { stripClaimWords } from '../documents/wording.js';
 import { clip, languageName, type AuditAi } from '../ai/stage-ai.js';
 import { CLAIM_WORDS_PROMPT } from '../ai/claim-words.js';
+import { withoutWww } from '../../same-site.js';
 
 /** An address the AI names without a scheme is read as https. A scheme, not a host: it names no external service. */
 const DEFAULT_SCHEME = 'https:';
@@ -79,11 +80,6 @@ export function discoverMessages(summary: CompetitorSummary): AIMessage[] {
   ];
 }
 
-/** The host without a leading www., lower case. */
-function bareHost(host: string): string {
-  return host.toLowerCase().replace(/^www\./, '');
-}
-
 /** The answer's sites: http(s) only, reduced to their origin, minus the audited site and repeats, at most 3. */
 export function parseCompetitorAnswer(
   text: string,
@@ -102,7 +98,7 @@ export function parseCompetitorAnswer(
   if (!Array.isArray(list)) return [];
   let audited = '';
   try {
-    audited = bareHost(new URL(auditedUrl).hostname);
+    audited = withoutWww(new URL(auditedUrl).hostname);
   } catch {
     audited = '';
   }
@@ -122,7 +118,7 @@ export function parseCompetitorAnswer(
     }
     if (url.protocol !== 'http:' && url.protocol !== 'https:') continue;
     if (url.username || url.password) continue;
-    const key = bareHost(url.hostname);
+    const key = withoutWww(url.hostname);
     if (!key || key === audited || seen.has(key)) continue;
     seen.add(key);
     out.push({

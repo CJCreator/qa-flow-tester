@@ -1,4 +1,5 @@
 export * from './abort.js';
+export * from './env.js';
 export * from './browser.js';
 export * from './evidence.js';
 export * from './preflight.js';

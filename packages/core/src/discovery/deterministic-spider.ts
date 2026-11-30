@@ -1,5 +1,6 @@
 import { promises as fs } from 'fs';
 import path from 'path';
+import { envInt } from '../env.js';
 import type { BrowserContext, Page } from 'playwright';
 import type {
   TestCaseStep,
@@ -603,8 +604,7 @@ export class DeterministicSpider {
     const exploreClicks = options.exploreClicks ?? true;
     const maxDepth = options.maxDepth ?? 8;
     const maxPerShape = options.maxPerShape ?? 25;
-    const envMinutes = process.env.QA_CRAWL_MAX_MINUTES ? parseInt(process.env.QA_CRAWL_MAX_MINUTES, 10) : undefined;
-    const defaultMaxDurationMs = envMinutes && !isNaN(envMinutes) ? envMinutes * 60 * 1000 : 10 * 60 * 1000;
+    const defaultMaxDurationMs = envInt(process.env, 'QA_CRAWL_MAX_MINUTES', { default: 10, min: 1 }) * 60 * 1000;
     const maxDurationMs = options.maxDurationMs ?? defaultMaxDurationMs;
     const pageTimeoutMs = options.pageTimeoutMs ?? 10_000;
     const clockNow = options.now ?? Date.now;

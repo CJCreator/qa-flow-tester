@@ -9,7 +9,6 @@ import {
   addTunnelSkipHeaders,
   classifyInterstitial,
   isAuditedSite,
-  siteHosts,
 } from '../src/audit/crawl/interstitial.js';
 
 /** The page text a saved audit of a devtunnels address recorded as its one page (2026-11-05). */
@@ -57,13 +56,18 @@ describe('classifyInterstitial', () => {
   });
 });
 
-describe('siteHosts and isAuditedSite', () => {
-  it('treat the start host and its www twin as the site, nothing else', () => {
-    const hosts = siteHosts(new URL('https://Example.com/start'));
-    expect([...hosts].sort()).toEqual(['example.com', 'www.example.com']);
-    expect(isAuditedSite('https://www.example.com/a', hosts)).toBe(true);
-    expect(isAuditedSite('https://cdn.example.net/app.js', hosts)).toBe(false);
-    expect(isAuditedSite('not a url', hosts)).toBe(false);
+describe('isAuditedSite', () => {
+  it('treats the start host and its www twin as the site, nothing else', () => {
+    const start = new URL('https://Example.com/start');
+    expect(isAuditedSite('https://www.example.com/a', start)).toBe(true);
+    expect(isAuditedSite('https://cdn.example.net/app.js', start)).toBe(false);
+    expect(isAuditedSite('not a url', start)).toBe(false);
+  });
+
+  it('counts the port: the same name on another port is another site', () => {
+    const start = new URL('http://localhost:3000/');
+    expect(isAuditedSite('http://localhost:3000/a', start)).toBe(true);
+    expect(isAuditedSite('http://localhost:3001/api', start)).toBe(false);
   });
 });
 

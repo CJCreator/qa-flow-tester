@@ -366,12 +366,12 @@ export class BrowserManager {
         const reqHost = new URL(reqUrl).host.toLowerCase();
         if (options.baseUrl) {
           const baseHost = new URL(options.baseUrl).host.toLowerCase();
-          if (isSameSite(reqHost, baseHost) || reqHost === baseHost) return true;
+          if (isSameSite(reqHost, baseHost)) return true;
         }
         if (options.headerHosts) {
           for (const h of options.headerHosts) {
             const allowedHost = h.toLowerCase();
-            if (isSameSite(reqHost, allowedHost) || reqHost === allowedHost) return true;
+            if (isSameSite(reqHost, allowedHost)) return true;
           }
         }
         return false;

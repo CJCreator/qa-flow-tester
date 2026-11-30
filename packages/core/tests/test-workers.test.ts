@@ -4,15 +4,16 @@ import { MAX_TEST_WORKERS, runOnWorkers, testWorkerCount } from '../src/orchestr
 const tick = () => new Promise((r) => setTimeout(r, 5));
 
 describe('testWorkerCount (ADR 0048)', () => {
+  const w = (value: string | undefined, hosted: boolean) => testWorkerCount({ RUNNER_TEST_WORKERS: value }, hosted);
   it('4 locally and 1 on the hosted copy by default', () => {
-    expect(testWorkerCount(undefined, false)).toBe(4);
-    expect(testWorkerCount(undefined, true)).toBe(1);
+    expect(w(undefined, false)).toBe(4);
+    expect(w(undefined, true)).toBe(1);
   });
-  it('RUNNER_TEST_WORKERS sets it, capped; anything else falls back', () => {
-    expect(testWorkerCount('2', true)).toBe(2);
-    expect(testWorkerCount(' 6 ', false)).toBe(6);
-    expect(testWorkerCount('99', false)).toBe(MAX_TEST_WORKERS);
-    for (const bad of ['0', '-1', '2.5', 'four', '']) expect(testWorkerCount(bad, false)).toBe(4);
+  it('RUNNER_TEST_WORKERS sets it from 1 to MAX_TEST_WORKERS; anything else falls back', () => {
+    expect(w('2', true)).toBe(2);
+    expect(w(' 6 ', false)).toBe(6);
+    expect(w(String(MAX_TEST_WORKERS), false)).toBe(MAX_TEST_WORKERS);
+    for (const bad of ['99', '0', '-1', '2.5', 'four', '3x', '']) expect(w(bad, false)).toBe(4);
   });
 });
 

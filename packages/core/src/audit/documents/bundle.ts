@@ -35,6 +35,7 @@ import { escapeMarkdownInline, renderMarkdown } from './render-markdown.js';
 import { renderPdf as printPdf } from './render-pdf.js';
 import { buildSiteJson, SITE_JSON_SCHEMA_VERSION } from './site-json.js';
 import { writeZip } from './zip.js';
+import { withoutWww } from '../../same-site.js';
 
 /** One file ready to send: its safe name, its content type from `EXPORT_CONTENT_TYPES`, and its bytes. */
 export interface AuditExportFile {
@@ -211,7 +212,7 @@ export function exportHostPart(url: string): string {
   } catch {
     host = '';
   }
-  return safePart(host.replace(/^www\./, ''), 'website');
+  return safePart(withoutWww(host), 'website');
 }
 
 /** `<host>-v<version>`: the bundle folder and the start of every export file name. */

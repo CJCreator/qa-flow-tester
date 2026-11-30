@@ -90,10 +90,7 @@ function originsMatch(a: string, b: string): boolean {
   try {
     const uA = new URL(a);
     const uB = new URL(b);
-    if (uA.protocol !== uB.protocol || uA.port !== uB.port) return false;
-    const hA = uA.hostname.replace(/^www\./, '');
-    const hB = uB.hostname.replace(/^www\./, '');
-    return hA === hB;
+    return uA.protocol === uB.protocol && isSameSite(uA.host, uB.host);
   } catch {
     return false;
   }
