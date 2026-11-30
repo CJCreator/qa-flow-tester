@@ -7,6 +7,17 @@ describe('failureText: what a person sees when a run fails', () => {
     expect(failureText(typed, typed.message, RUN_FAILED_TEXT)).toBe('Sign-in failed for admin: wrong password.');
   });
 
+  it('keeps the text of a failure the wizard explains in its own words, so it can still tell which one it was', () => {
+    for (const text of [
+      'pre-flight failed: net::ERR_CONNECTION_REFUSED at http://localhost:4173/',
+      'This site’s robots.txt asks tools to stay out',
+      'OpenRouter API error (401)',
+      'Navigation timed out after 30000 ms',
+    ]) {
+      expect(failureText(new Error(text), text, RUN_FAILED_TEXT)).toBe(text);
+    }
+  });
+
   it('replaces internal errors, the browser-launch error and empty text with the fixed sentence', () => {
     const internal = new TypeError("Cannot read properties of undefined (reading 'click') at C:\\app\\x.js:12");
     expect(failureText(internal, internal.message, RUN_FAILED_TEXT)).toBe(RUN_FAILED_TEXT);

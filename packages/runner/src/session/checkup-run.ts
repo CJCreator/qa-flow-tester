@@ -12,7 +12,7 @@ import type {
   RunCap,
   ProductProfile,
 } from '@qa/types';
-import { formatDay, hostOf } from '@qa/types';
+import { failureKind, formatDay, hostOf } from '@qa/types';
 import {
   emptyPlan,
   defaultTestCase,
@@ -297,6 +297,9 @@ export function resolveTargetUrl(
 export function failureText(err: unknown, redacted: string, fallback: string): string {
   const code = (err as { code?: unknown } | null | undefined)?.code;
   if (typeof code === 'string' && code.startsWith('ERR_') && code !== 'ERR_BROWSER_LAUNCH' && redacted) return redacted;
+  // A failure the wizard explains in its own words (site unreachable, robots.txt, AI key refused...) keeps its
+  // redacted text, so the wizard can still tell which one it was.
+  if (redacted && failureKind(redacted) !== 'other') return redacted;
   console.warn('[Release check-up] Failure detail:', redacted);
   return fallback;
 }

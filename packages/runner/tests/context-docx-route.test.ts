@@ -225,6 +225,32 @@ describe('POST /api/runner/context/docx', { timeout: 30_000 }, () => {
     expect(JSON.parse(answer.body).error).toMatch(/2 MB/);
   });
 
+  it('closes the connection after a body it stopped reading, so a keep-alive client does not hang (any status)', async () => {
+    const payload = JSON.stringify({ name: 'huge.docx', base64: 'A'.repeat(5_100_000) });
+    const answer = await new Promise<{ status: number; connection?: string }>((resolve, reject) => {
+      const req = http.request(
+        {
+          host: 'localhost',
+          port: PORT,
+          path: '/api/runner/context/docx',
+          method: 'POST',
+          headers: { host: `localhost:${PORT}`, 'content-type': 'application/json' },
+        },
+        (res) => {
+          res.resume();
+          res.on('end', () => resolve({ status: res.statusCode || 0, connection: res.headers.connection }));
+        }
+      );
+      req.on('error', reject);
+      req.end(payload);
+    });
+    expect(answer.status).toBe(400);
+    expect(answer.connection).toBe('close');
+    // A fully read body keeps the connection open as before.
+    const small = await call(PORT, { name: 'spec.pdf', base64: b64(spec) });
+    expect(small.status).toBe(400);
+  });
+
   it('refuses a missing name, missing content, a non-.docx name and bad JSON', async () => {
     for (const body of [
       {},

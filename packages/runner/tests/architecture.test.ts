@@ -52,6 +52,8 @@ const CANONICAL: Record<string, string> = {
   refuseBadBody: 'packages/runner/src/routes/body.ts',
   refuseStoreFailure: 'packages/runner/src/routes/audit-common.ts',
   envInt: 'packages/core/src/env.ts',
+  failureText: 'packages/runner/src/session/checkup-run.ts',
+  failureKind: 'packages/types/src/failure-kind.ts',
   wwwTwin: 'packages/core/src/same-site.ts',
   withoutWww: 'packages/core/src/same-site.ts',
   NOT_RESPONDING: 'packages/wizard/src/lib/not-responding.ts',

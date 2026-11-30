@@ -4,7 +4,7 @@
  * CSS paths, URLs and internal event names never reach the screen.
  */
 
-import { isSerious, isSignInFailureReason, signInReasonText } from '@qa/types/src/browser.js';
+import { failureKind, isSerious, isSignInFailureReason, signInReasonText } from '@qa/types/src/browser.js';
 import type { CountSummary } from '@qa/types/src/browser.js';
 
 export type RunMode = 'product' | 'website';
@@ -153,31 +153,26 @@ function stepSentence(event: RunnerEvent, mode: RunMode): string {
  * Plain-language explanation for a failed run. The runner's raw error is matched, never shown.
  */
 export function plainFailure(error: unknown, mode: RunMode): string {
-  const text = typeof error === 'string' ? error : '';
-  if (/robots\.txt/i.test(text)) {
-    return 'This website asks automated tools not to look around it, so the check-up stopped without looking at anything.';
+  switch (failureKind(typeof error === 'string' ? error : '')) {
+    case 'robots':
+      return 'This website asks automated tools not to look around it, so the check-up stopped without looking at anything.';
+    case 'unreachable':
+      return mode === 'website'
+        ? 'The site stopped responding, so the check-up couldn’t finish. Make sure the address is right and try again.'
+        : 'Your site couldn’t be reached. Make sure it’s running and the address is right, then try again.';
+    case 'no-key':
+      return 'Your AI key is missing. Add it again in Settings, then try again.';
+    case 'key-refused':
+      return 'The AI service turned the request down. Check your AI key still works in Settings, then try again.';
+    case 'no-free-models':
+      return 'No free AI models are available right now. Try again later.';
+    case 'timeout':
+      return 'Your site took too long to respond, so the check-up stopped. Try again when it’s less busy.';
+    case 'stopped':
+      return 'The check-up was stopped.';
+    default:
+      return 'Something went wrong and the check-up stopped before it finished. Try again. If it happens again, ask whoever set up this tool to look at its terminal for details.';
   }
-  if (/pre-flight|unreachable|ECONNREFUSED|ENOTFOUND|ERR_NAME_NOT_RESOLVED|ERR_CONNECTION|net::/i.test(text)) {
-    return mode === 'website'
-      ? 'The site stopped responding, so the check-up couldn’t finish. Make sure the address is right and try again.'
-      : 'Your site couldn’t be reached. Make sure it’s running and the address is right, then try again.';
-  }
-  if (/No OpenRouter key/i.test(text)) {
-    return 'Your AI key is missing. Add it again in Settings, then try again.';
-  }
-  if (/API error \((401|402|403)\)/i.test(text)) {
-    return 'The AI service turned the request down. Check your AI key still works in Settings, then try again.';
-  }
-  if (/No free AI models/i.test(text)) {
-    return 'No free AI models are available right now. Try again later.';
-  }
-  if (/timeout|timed out/i.test(text)) {
-    return 'Your site took too long to respond, so the check-up stopped. Try again when it’s less busy.';
-  }
-  if (/abort|stopped by user|was stopped/i.test(text)) {
-    return 'The check-up was stopped.';
-  }
-  return 'Something went wrong and the check-up stopped before it finished. Try again. If it happens again, ask whoever set up this tool to look at its terminal for details.';
 }
 
 /** Seconds left in the testing, estimated from how long each test has taken so far. */

@@ -146,6 +146,7 @@ describe('the browser-safe entry into @qa/types (T-211)', () => {
       'guards.js',
       'display.js',
       'fix-rules.js',
+      'failure-kind.js',
     ]);
   });
 
