@@ -254,7 +254,7 @@ describe('settings-api', () => {
       ok: false,
       message: 'The document settings could not be loaded. Try again.',
     });
-    expect(await loadSettings(impl)).toMatchObject({ ok: false, message: expect.stringMatching(/not answering/) });
+    expect(await loadSettings(impl)).toMatchObject({ ok: false, message: expect.stringMatching(/isn’t responding/) });
   });
 });
 

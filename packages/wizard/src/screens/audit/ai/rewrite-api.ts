@@ -9,9 +9,9 @@ import {
   type RewriteBatchFailure,
   type RewriteState,
 } from '@qa/types/src/browser.js';
-import { isAuditErrorCode, NOT_ANSWERING } from '../audit-call';
+import { callAudit, jsonInit, withQuery, type AuditCallResult, type Fetch, type Refusal } from '../audit-call';
 
-export { NOT_ANSWERING } from '../audit-call';
+export { NOT_RESPONDING } from '../../../lib/not-responding';
 
 /**
  * The Section rewrite's calls to the runner (REQ-030): the saved rewrites of a version
@@ -21,10 +21,7 @@ export { NOT_ANSWERING } from '../audit-call';
  * errors never reach the screen. New copy goes into the Audit Documents only, never onto the site.
  */
 
-export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
-
-export type RewriteOutcome<T> =
-  { ok: true; value: T } | { ok: false; message: string; code?: AuditErrorCode; overlaps?: OverlapFlag[] };
+type RewriteResult<T> = AuditCallResult<T, { overlaps: OverlapFlag[] }>;
 
 export const NO_AI_KEY = 'Add an AI key in Settings to write new copy.';
 export const NOT_APPROVED = 'Approve this Section for a rewrite first.';
@@ -67,60 +64,34 @@ function cleanRewrite(value: RewriteState): RewriteState {
 function acceptRewriteReply(body: unknown): RewriteState | null {
   return isRecord(body) && isRewriteState(body.rewrite) ? cleanRewrite(body.rewrite) : null;
 }
-
-/** `?version=2`, when it is set. */
-function withVersion(path: string, version: number | undefined): string {
-  return version === undefined ? path : `${path}?version=${encodeURIComponent(String(version))}`;
-}
-
-async function call<T>(
-  url: string,
-  init: RequestInit,
-  fetchImpl: Fetch,
-  fallback: string,
-  accept: (body: unknown) => T | null
-): Promise<RewriteOutcome<T>> {
-  let res: Response;
-  try {
-    res = await fetchImpl(url, init);
-  } catch {
-    return { ok: false, message: NOT_ANSWERING };
-  }
-  let body: unknown;
-  try {
-    body = await res.json();
-  } catch {
-    body = undefined;
-  }
-  if (res.ok) {
-    const value = accept(body);
-    return value === null ? { ok: false, message: fallback } : { ok: true, value };
-  }
-  const refusal = isRecord(body) ? body : {};
-  const code = isAuditErrorCode(refusal.code) ? refusal.code : undefined;
-  if (code === 'ERR_OVERLAP') {
-    return {
-      ok: false,
-      message: refusalText(refusal) ?? OVERLAP_FALLBACK,
-      code,
-      overlaps: overlapsOf(refusal.overlaps),
-    };
-  }
-  if (code && REFUSALS[code]) return { ok: false, message: REFUSALS[code]!, code };
-  return { ok: false, message: refusalText(refusal) ?? fallback, code };
-}
-
 /** The refusal's own sentence (`error`, or `message`), when it has one. */
-function refusalText(refusal: Record<string, unknown>): string | undefined {
+function refusalText(refusal: Refusal): string | undefined {
   for (const key of ['error', 'message']) {
-    const value = refusal[key];
+    const value = refusal.body[key];
     if (typeof value === 'string' && value.trim() !== '') return value.trim();
   }
   return undefined;
 }
 
-function post(body: unknown): RequestInit {
-  return { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+function call<T>(
+  url: string,
+  init: RequestInit,
+  fetchImpl: Fetch,
+  fallback: string,
+  accept: (body: unknown) => T | null
+): Promise<RewriteResult<T>> {
+  return callAudit<T, { overlaps: OverlapFlag[] }>(url, init, fetchImpl, fallback, accept, REFUSALS, {
+    runnerText: refusalText,
+    onRefusal: (refusal) =>
+      refusal.code === 'ERR_OVERLAP'
+        ? {
+            ok: false,
+            message: refusalText(refusal) ?? OVERLAP_FALLBACK,
+            code: refusal.code,
+            overlaps: overlapsOf(refusal.body.overlaps),
+          }
+        : null,
+  });
 }
 
 /** `GET /api/audits/:id/rewrite`: every saved rewrite of the version. */
@@ -128,9 +99,9 @@ export function listRewrites(
   auditId: string,
   version?: number,
   fetchImpl: Fetch = fetch
-): Promise<RewriteOutcome<RewriteState[]>> {
+): Promise<RewriteResult<RewriteState[]>> {
   return call(
-    withVersion(auditPath(AUDIT_API.listRewrites.path, { id: auditId }), version),
+    withQuery(auditPath(AUDIT_API.listRewrites.path, { id: auditId }), { version }),
     { method: AUDIT_API.listRewrites.method },
     fetchImpl,
     'The saved rewrites could not be loaded. Try again.',
@@ -150,10 +121,10 @@ export function approveRewrite(
   auditId: string,
   target: RewriteTarget,
   fetchImpl: Fetch = fetch
-): Promise<RewriteOutcome<RewriteState>> {
+): Promise<RewriteResult<RewriteState>> {
   return call(
     auditPath(AUDIT_API.approveRewrite.path, { id: auditId }),
-    { method: AUDIT_API.approveRewrite.method, ...post(target) },
+    jsonInit(AUDIT_API.approveRewrite.method, target),
     fetchImpl,
     'The Section could not be approved for a rewrite. Try again.',
     acceptRewriteReply
@@ -169,11 +140,11 @@ export async function writeNewCopy(
   current: RewriteState | undefined,
   target: RewriteTarget & { language?: DocumentLanguage },
   fetchImpl: Fetch = fetch
-): Promise<RewriteOutcome<RewriteState>> {
+): Promise<RewriteResult<RewriteState>> {
   if (!current?.approvedAt) return { ok: false, message: NOT_APPROVED, code: 'ERR_NOT_APPROVED' };
   return call(
     auditPath(AUDIT_API.runRewrite.path, { id: auditId }),
-    { method: AUDIT_API.runRewrite.method, ...post(target) },
+    jsonInit(AUDIT_API.runRewrite.method, target),
     fetchImpl,
     AI_UNAVAILABLE,
     acceptRewriteReply
@@ -185,10 +156,10 @@ export function acceptNewCopy(
   auditId: string,
   target: RewriteTarget & { text: string },
   fetchImpl: Fetch = fetch
-): Promise<RewriteOutcome<RewriteState>> {
+): Promise<RewriteResult<RewriteState>> {
   return call(
     auditPath(AUDIT_API.acceptRewrite.path, { id: auditId }),
-    { method: AUDIT_API.acceptRewrite.method, ...post(target) },
+    jsonInit(AUDIT_API.acceptRewrite.method, target),
     fetchImpl,
     'The new copy could not be accepted. Try again.',
     acceptRewriteReply
@@ -217,10 +188,10 @@ export function approveSections(
   auditId: string,
   body: RewriteBatchBody,
   fetchImpl: Fetch = fetch
-): Promise<RewriteOutcome<RewriteBatch>> {
+): Promise<RewriteResult<RewriteBatch>> {
   return call(
     auditPath(AUDIT_API.approveRewrite.path, { id: auditId }),
-    { method: AUDIT_API.approveRewrite.method, ...post(body) },
+    jsonInit(AUDIT_API.approveRewrite.method, body),
     fetchImpl,
     'The Sections could not be approved. Try again.',
     batchReply
@@ -232,10 +203,10 @@ export function writeDrafts(
   auditId: string,
   body: RewriteBatchBody,
   fetchImpl: Fetch = fetch
-): Promise<RewriteOutcome<RewriteBatch>> {
+): Promise<RewriteResult<RewriteBatch>> {
   return call(
     auditPath(AUDIT_API.runRewrite.path, { id: auditId }),
-    { method: AUDIT_API.runRewrite.method, ...post(body) },
+    jsonInit(AUDIT_API.runRewrite.method, body),
     fetchImpl,
     AI_UNAVAILABLE,
     batchReply

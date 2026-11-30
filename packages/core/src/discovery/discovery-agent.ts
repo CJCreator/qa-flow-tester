@@ -1,5 +1,6 @@
 import { promises as fs } from 'fs';
 import path from 'path';
+import { envInt } from '../env.js';
 import type { BrowserContext } from 'playwright';
 import type {
   ProductProfile,
@@ -19,6 +20,7 @@ import { PlanValidator } from './plan-validator.js';
 import { BrowserManager, BREAKPOINT_VIEWPORTS } from '../browser.js';
 import { PreFlightChecker, SignInFailedError, type PreFlightResult } from '../preflight.js';
 import { debugLog, stageTiming } from '../debug-log.js';
+import { sleep } from '../timing.js';
 import { DeterministicSpider, DEFAULT_MAX_PAGES, type SpiderResult, toDraftForm } from './deterministic-spider.js';
 import { buildSiteGraph, pathOf } from '../plan/site-graph.js';
 import { sampleLayoutGroups } from '../plan/sampling.js';
@@ -39,7 +41,7 @@ import { formQuestion, intentQuestionsFor } from './questions.js';
 import { siteContentKey, type RememberedPlan } from '../site-memory.js';
 import type { CrawlOptions } from './deterministic-spider.js';
 import { RobotsPolicy, ROBOTS_USER_AGENT_TOKEN, crawlPageDelayMs } from '../competitive/robots.js';
-import { isPrivateHost } from '../competitive/safe-crawler.js';
+import { isPrivateHost } from '../address-class.js';
 import { blockChanges, markJourneysNeedingTestCopy } from '../live-site.js';
 import type { AIProvider } from '../ai/ai-provider.js';
 import { stopIfAborted } from '../abort.js';
@@ -453,9 +455,7 @@ export class DiscoveryAgent {
     // A site we don't own: honour its robots.txt and pause between pages. A live site: send nothing.
     const targetOrigin = new URL(options.targetUrl);
     const ownMachine = isPrivateHost(targetOrigin.hostname);
-    // A value that is not a positive number would make the deadline NaN, and the crawl would never time out.
-    const envMinutes = Number(process.env.QA_DISCOVERY_MAX_MINUTES);
-    const defaultBudgetMinutes = Number.isFinite(envMinutes) && envMinutes > 0 ? envMinutes : 20;
+    const defaultBudgetMinutes = envInt(process.env, 'QA_DISCOVERY_MAX_MINUTES', { default: 20, min: 1 });
     const deadlineAt = options.deadlineAt ?? Date.now() + defaultBudgetMinutes * 60 * 1000;
 
     const robots = ownMachine ? undefined : await RobotsPolicy.fetch(targetOrigin.origin, ROBOTS_USER_AGENT_TOKEN);
@@ -645,7 +645,7 @@ export class DiscoveryAgent {
           // Stopped: every remaining page is passed over at once.
           stopIfAborted(signal);
           const wait = lastNarrowLoad + (crawlOptions.pageDelayMs ?? 0) - Date.now();
-          if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+          await sleep(wait);
           lastNarrowLoad = Date.now();
         },
       });

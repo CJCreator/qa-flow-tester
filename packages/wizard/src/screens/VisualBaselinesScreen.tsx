@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { WorkingLine, workingId } from '../components/DisabledReason';
 import {
   acceptVisualBaseline,
@@ -12,6 +13,7 @@ import { Notice, Spinner } from '../components/text';
 import { Badge, EmptyState, LoadError, Page, PageHeader } from '../components/ui';
 import { formatWhen, scrollBehavior } from '../lib/format';
 import { Link, PATHS } from '../lib/router';
+import { queryKeys } from '../lib/query-keys';
 import { useDocumentTitle } from '../lib/title';
 
 /** A check's id as a name a person can read: "tc-home-hero" becomes "Home hero". */
@@ -41,9 +43,15 @@ export function VisualBaselinesScreen() {
   useDocumentTitle('Visual baselines');
   const { confirm, dialog } = useConfirm();
   const inspectorRef = useRef<HTMLDivElement>(null);
-  const [baselines, setBaselines] = useState<VisualBaselineItem[] | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const baselinesQuery = useQuery({ queryKey: queryKeys.visualBaselines, queryFn: listVisualBaselines });
+  const baselines = baselinesQuery.data ?? null;
+  const loading = baselinesQuery.isFetching;
+  const error = baselinesQuery.error
+    ? baselinesQuery.error instanceof RunnerError
+      ? baselinesQuery.error.message
+      : 'The visual baselines couldn’t be loaded. Try again.'
+    : null;
+  const loadBaselines = () => baselinesQuery.refetch();
   const [actionMessage, setActionMessage] = useState<{ tone: 'pass' | 'fail' | 'warn'; text: string } | null>(null);
   const [breakpointFilter, setBreakpointFilter] = useState<BreakpointFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -51,23 +59,6 @@ export function VisualBaselinesScreen() {
   const [viewMode, setViewMode] = useState<ViewMode>('split');
   const [sliderPosition, setSliderPosition] = useState(50);
   const [processingId, setProcessingId] = useState<string | null>(null);
-
-  const loadBaselines = useCallback(async () => {
-    setLoading(true);
-    try {
-      const items = await listVisualBaselines();
-      setBaselines(items);
-      setError(null);
-    } catch (err) {
-      setError(err instanceof RunnerError ? err.message : 'The visual baselines couldn’t be loaded. Try again.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadBaselines();
-  }, [loadBaselines]);
 
   // Keep active item in sync after refresh
   useEffect(() => {

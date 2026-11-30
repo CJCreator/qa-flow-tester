@@ -49,8 +49,10 @@ import {
   redactSecretText,
 } from '@qa/core';
 import type { AIProviderType, Finding, ReleaseReport, SiteAspectGrades, RunStartBody } from '@qa/types';
+import { MAX_CONTEXT_DOCUMENTS, MAX_CONTEXT_DOC_BYTES } from './run-inputs.js';
 import { createCheckupSession, createCheckupRun, resolveAuthorization } from './session/checkup-session.js';
 import { createShutdown } from './shutdown.js';
+import { isBetaEnv } from './beta.js';
 
 export type FailOn = 'blocker' | 'major' | 'none' | 'standard';
 
@@ -106,8 +108,6 @@ export interface CheckupDocument {
   text: string;
 }
 
-const MAX_DOCS = 10;
-const MAX_DOC_BYTES = 500 * 1024;
 const MAX_DOCX_BYTES = 2 * 1024 * 1024;
 
 /** Hides `password: value` style text and secrets in a document before it leaves this machine. */
@@ -306,16 +306,24 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = process.env):
     throw new Error(`The AI provider must be one of ${PROVIDERS.join(', ')}, not "${provider}"`);
   }
 
-  const maxPages =
-    parseWholeNumberInRange(flagMap.get('--max-pages') ?? env.QA_MAX_PAGES, '--max-pages', 1, 1000) ?? 50;
-  const crawlConcurrency = parseWholeNumberInRange(
-    flagMap.get('--concurrency') ?? env.QA_CONCURRENCY,
-    '--concurrency',
-    1,
-    5
-  );
+  // A flag that is not a whole number in range refuses to start; the environment variable falls back to the default.
+  const wholeSetting = <D extends number | undefined>(
+    flagName: string,
+    envName: string,
+    min: number,
+    max: number,
+    fallback: D
+  ): number | D => {
+    // CI input is strict on purpose (T-356): a bad flag or QA_* value stops the run with a sentence naming it,
+    // instead of quietly using the default the way the server's settings do.
+    const flag = flagMap.get(flagName);
+    const raw = flag !== undefined ? flag : env[envName];
+    return parseWholeNumberInRange(raw, flagName, min, max) ?? fallback;
+  };
+  const maxPages = wholeSetting('--max-pages', 'QA_MAX_PAGES', 1, 1000, 50);
+  const crawlConcurrency = wholeSetting('--concurrency', 'QA_CONCURRENCY', 1, 5, undefined);
   const testCap = parseWholeNumberInRange(flagMap.get('--test-cap'), '--test-cap', 1, 100000);
-  const crawlDelayMs = parseWholeNumberInRange(flagMap.get('--delay') ?? env.QA_DELAY_MS, '--delay', 0, 2000);
+  const crawlDelayMs = wholeSetting('--delay', 'QA_DELAY_MS', 0, 2000, undefined);
 
   const docs = flagDocs.length
     ? flagDocs
@@ -433,7 +441,7 @@ export function buildRunBody(args: CheckupArgs, documents: CheckupDocument[] = [
 
 /** Reads the spec documents. Throws a plain sentence when one cannot be used. */
 export async function loadCheckupDocuments(paths: string[]): Promise<CheckupDocument[]> {
-  if (paths.length > MAX_DOCS) throw new Error(`Use at most ${MAX_DOCS} documents.`);
+  if (paths.length > MAX_CONTEXT_DOCUMENTS) throw new Error(`Use at most ${MAX_CONTEXT_DOCUMENTS} documents.`);
   const docs: CheckupDocument[] = [];
   for (const p of paths) {
     const name = path.basename(p);
@@ -453,7 +461,7 @@ export async function loadCheckupDocuments(paths: string[]): Promise<CheckupDocu
       text = bytes.toString('utf8');
     }
     text = redactIngest(text);
-    if (Buffer.byteLength(text, 'utf8') > MAX_DOC_BYTES) {
+    if (Buffer.byteLength(text, 'utf8') > MAX_CONTEXT_DOC_BYTES) {
       throw new Error(`${name} is larger than 500 KB. Split it into smaller files.`);
     }
     docs.push({ name, text });
@@ -541,7 +549,7 @@ async function runSmokeCheckup(args: CheckupArgs): Promise<number> {
     healthPath: args.healthPath,
     expectedVersion: args.expectedVersion,
     confirmLive: args.confirmLive || args.staging,
-    beta: process.env.RUNNER_BETA === '1' || process.env.RUNNER_BETA === 'true',
+    beta: isBetaEnv(),
   });
   if (result.refused) {
     console.error(`[checkup] ${result.refused}`);

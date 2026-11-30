@@ -8,6 +8,7 @@
  * (its existence is not revealed), 403 ERR_FORBIDDEN on an owner-only row or without the permission.
  */
 import type http from 'http';
+import { envInt } from '@qa/core';
 import type { AuditAccess, AuditErrorCode, HelperGrant, HelperPermission } from '@qa/types';
 import { FirebaseTokenVerifier, type KeysFetch } from './firebase-token.js';
 import { createHash } from 'crypto';
@@ -69,7 +70,7 @@ export function helperSettingsFromEnv(env: NodeJS.ProcessEnv = process.env): Hel
     webApiKey: env.FIREBASE_WEB_API_KEY,
     authDomain: env.FIREBASE_AUTH_DOMAIN,
     auditOwnerEmails: parseOwnerEmails(env.AUDIT_OWNER_EMAILS),
-    auditDailyLimit: env.AUDIT_DAILY_LIMIT ? parseInt(env.AUDIT_DAILY_LIMIT, 10) : undefined,
+    auditDailyLimit: envInt(env, 'AUDIT_DAILY_LIMIT', { default: undefined, min: 1 }),
   };
 }
 

@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import type { AspectGrade, Finding, ReleaseReport } from '@qa/types';
+import { useRef, useState, type KeyboardEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import type { AspectGrade, Finding } from '@qa/types';
 import { getRun, RunnerError } from '../api';
 import { DeveloperDetails } from '../components/DeveloperDetails';
 import { FocusHeading, Spinner } from '../components/text';
@@ -7,6 +8,7 @@ import { Badge, EmptyState, LoadError, Page, PageHeader, type Tone } from '../co
 import { gradeClasses } from '../lib/grades';
 import { Link, PATHS } from '../lib/router';
 import { aspectOf, BUCKETS, bucketOf, howToFix, plainTitle, whyItMatters, type Bucket } from '../lib/summary';
+import { queryKeys } from '../lib/query-keys';
 import { useDocumentTitle } from '../lib/title';
 import { looksTechnical } from '../lib/translate';
 import { hostOf } from '../lib/url';
@@ -64,25 +66,18 @@ export function tabScoreText(part: { score: number; checked?: boolean } | null |
 }
 
 export function VisibilityScreen({ runId }: { runId: string }) {
-  const [report, setReport] = useState<ReleaseReport | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
+  const reportQuery = useQuery({ queryKey: queryKeys.run(runId), queryFn: () => getRun(runId) });
+  const report = reportQuery.data ?? null;
+  // A retry shows the spinner again until the report arrives.
+  const error =
+    // A failed background refresh keeps the report already shown.
+    reportQuery.isError && !reportQuery.isFetching && !reportQuery.data
+      ? reportQuery.error instanceof RunnerError
+        ? reportQuery.error.message
+        : 'The report couldn’t be opened. Try again.'
+      : null;
   const [activeTab, setActiveTab] = useState<LensTab>('search');
   const tabRefs = useRef<Partial<Record<LensTab, HTMLButtonElement | null>>>({});
-
-  useEffect(() => {
-    let cancelled = false;
-    setError(null);
-    getRun(runId)
-      .then((r) => !cancelled && setReport(r))
-      .catch(
-        (err) =>
-          !cancelled && setError(err instanceof RunnerError ? err.message : 'The report couldn’t be opened. Try again.')
-      );
-    return () => {
-      cancelled = true;
-    };
-  }, [runId, attempt]);
 
   useDocumentTitle(report ? `Search and AI visibility · ${hostOf(report.targetUrl)}` : 'Search and AI visibility');
 
@@ -98,7 +93,7 @@ export function VisibilityScreen({ runId }: { runId: string }) {
         <FocusHeading className="mb-4 mt-6 font-stamp text-3xl font-bold sm:text-4xl">
           Search and AI visibility can’t be shown
         </FocusHeading>
-        <LoadError title="The report didn’t open" onRetry={() => setAttempt((n) => n + 1)}>
+        <LoadError title="The report didn’t open" onRetry={() => void reportQuery.refetch()}>
           {error}
         </LoadError>
       </Page>

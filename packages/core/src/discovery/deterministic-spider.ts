@@ -1,5 +1,6 @@
 import { promises as fs } from 'fs';
 import path from 'path';
+import { envInt } from '../env.js';
 import type { BrowserContext, Page } from 'playwright';
 import type {
   TestCaseStep,
@@ -29,7 +30,7 @@ import { inferCrud, readCrudStructure, probeDeleteConfirm } from './crud-facts.j
 import { navigate, toTelemetry, looksLikeLogin, type NavigateResult } from '../navigate.js';
 import type { InterstitialKind } from '../audit/crawl/interstitial.js';
 import { debugLog } from '../debug-log.js';
-import { normalizeRoute, CrawlFrontier, type CrawlFrontierState } from './frontier.js';
+import { crawlRouteKey, CrawlFrontier, type CrawlFrontierState } from './frontier.js';
 import { dismissOverlays } from './overlay.js';
 import { guardPage } from './guard.js';
 
@@ -603,8 +604,7 @@ export class DeterministicSpider {
     const exploreClicks = options.exploreClicks ?? true;
     const maxDepth = options.maxDepth ?? 8;
     const maxPerShape = options.maxPerShape ?? 25;
-    const envMinutes = process.env.QA_CRAWL_MAX_MINUTES ? parseInt(process.env.QA_CRAWL_MAX_MINUTES, 10) : undefined;
-    const defaultMaxDurationMs = envMinutes && !isNaN(envMinutes) ? envMinutes * 60 * 1000 : 10 * 60 * 1000;
+    const defaultMaxDurationMs = envInt(process.env, 'QA_CRAWL_MAX_MINUTES', { default: 10, min: 1 }) * 60 * 1000;
     const maxDurationMs = options.maxDurationMs ?? defaultMaxDurationMs;
     const pageTimeoutMs = options.pageTimeoutMs ?? 10_000;
     const clockNow = options.now ?? Date.now;
@@ -663,7 +663,7 @@ export class DeterministicSpider {
       ? CrawlFrontier.restore(options.resume.frontier, frontierOptions)
       : new CrawlFrontier(frontierOptions);
     const normRoute = (u: string) =>
-      normalizeRoute(u, site.toString(), {
+      crawlRouteKey(u, site.toString(), {
         routeQueryParams: options.routeQueryParams,
         includeHash: options.includeHash,
       });
@@ -1228,7 +1228,7 @@ export class DeterministicSpider {
 
           // Only enqueue if the sign-in form is on the exact same site/host as the crawl
           if (!isRoleSignedIn && onSite(landed) && landed.host.toLowerCase() === site.host.toLowerCase()) {
-            redirects.set(requestedPath, normalizeRoute(landed.toString(), site.toString()).path);
+            redirects.set(requestedPath, crawlRouteKey(landed.toString(), site.toString()).path);
             enqueue(landed.pathname + landed.search, requestedDepth + 1);
           }
           return;

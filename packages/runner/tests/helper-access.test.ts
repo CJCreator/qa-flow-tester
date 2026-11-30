@@ -15,6 +15,7 @@ import {
   allows,
   createHelperAccess,
   grantedPermissions,
+  helperSettingsFromEnv,
   parseOwnerEmails,
   type HelperAccess,
 } from '../src/helpers/helper-access.js';
@@ -527,5 +528,14 @@ describe('Hosted audits for the signed-in owner on a beta copy (T-86, ADR 0042)'
     const err = JSON.parse(run3.body);
     expect(err.code).toBe('ERR_BETA_LIMIT');
     expect(err.error).toContain('used your 2 audit starts');
+  });
+});
+
+describe('AUDIT_DAILY_LIMIT from the environment', () => {
+  const limit = (value: string | undefined) => helperSettingsFromEnv({ AUDIT_DAILY_LIMIT: value }).auditDailyLimit;
+  it('is a whole number of at least 1; anything else, or unset, means no limit', () => {
+    expect(limit('5')).toBe(5);
+    expect(limit(' 5 ')).toBe(5);
+    for (const bad of [undefined, '', '0', '-2', '5x', 'many', '2.5']) expect(limit(bad)).toBeUndefined();
   });
 });

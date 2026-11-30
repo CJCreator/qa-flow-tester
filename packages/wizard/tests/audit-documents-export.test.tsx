@@ -311,8 +311,8 @@ describe('saving a download (T-70)', () => {
     expect(calls).toEqual(['/api/audits/abcd1234/export?format=md']);
     expect(outcome.ok).toBe(true);
     if (outcome.ok) {
-      expect(outcome.fileName).toBe('site-audit.md');
-      expect(await outcome.blob.text()).toBe('hello');
+      expect(outcome.value.fileName).toBe('site-audit.md');
+      expect(await outcome.value.blob.text()).toBe('hello');
     }
   });
 
@@ -351,7 +351,7 @@ describe('saving a download (T-70)', () => {
     };
     const outcome = await fetchDownload('/x', 'a.md', down);
     expect(outcome.ok).toBe(false);
-    if (!outcome.ok) expect(outcome.message).toContain('The tool is not answering');
+    if (!outcome.ok) expect(outcome.message).toContain('Release check-up isn’t responding');
   });
 
   it('turns export off with a short reason while the version runs or failed', () => {

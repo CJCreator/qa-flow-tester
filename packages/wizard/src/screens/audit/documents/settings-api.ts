@@ -8,7 +8,7 @@ import {
   type AuditSettingsUpdate,
   type CompanyDetails,
 } from '@qa/types/src/browser.js';
-import { callAudit } from '../audit-call';
+import { callAudit, type AuditCallResult, type Fetch } from '../audit-call';
 
 /**
  * The document settings screen's calls to the runner (REQ-027, REQ-019, REQ-018): the saved settings and
@@ -16,10 +16,6 @@ import { callAudit } from '../audit-call';
  * only the fields that changed; null puts a field's default back. Every refusal becomes a plain sentence
  * safe to show as-is.
  */
-
-export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
-
-export type SettingsOutcome<T> = { ok: true; value: T } | { ok: false; message: string; code?: AuditErrorCode };
 
 /** The languages the settings screen edits opt-out text for. */
 export const OPT_OUT_LANGUAGES = ['en', 'ta'] as const;
@@ -135,12 +131,12 @@ function call(
   init: RequestInit,
   fetchImpl: Fetch,
   fallback: string
-): Promise<SettingsOutcome<AuditSettingsReply>> {
+): Promise<AuditCallResult<AuditSettingsReply>> {
   return callAudit(url, init, fetchImpl, fallback, acceptReply, REFUSALS);
 }
 
 /** `GET /api/audit-settings`: the saved settings and the tool's defaults. */
-export function loadSettings(fetchImpl: Fetch = fetch): Promise<SettingsOutcome<AuditSettingsReply>> {
+export function loadSettings(fetchImpl: Fetch = fetch): Promise<AuditCallResult<AuditSettingsReply>> {
   return call(
     auditPath(AUDIT_API.getSettings.path, {}),
     { method: AUDIT_API.getSettings.method },
@@ -153,7 +149,7 @@ export function loadSettings(fetchImpl: Fetch = fetch): Promise<SettingsOutcome<
 export function saveSettings(
   update: AuditSettingsUpdate,
   fetchImpl: Fetch = fetch
-): Promise<SettingsOutcome<AuditSettingsReply>> {
+): Promise<AuditCallResult<AuditSettingsReply>> {
   return call(
     auditPath(AUDIT_API.putSettings.path, {}),
     {

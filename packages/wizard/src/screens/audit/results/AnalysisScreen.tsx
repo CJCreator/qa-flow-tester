@@ -18,10 +18,9 @@ import { SKIP_REASON_TEXT, SkippedPagesView } from './SkippedPagesView';
 import { loadCallerIsHelper } from '../saved/caller-access';
 import { getAuditResult, getPageContent } from './analysis-client';
 import { titleText } from './analysis-text';
+import type { Fetch } from '../audit-call';
 
 export { SKIP_REASON_TEXT, SkippedPagesView };
-
-type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
 export type AnalysisLoad =
   { status: 'loading' } | { status: 'error'; message: string } | { status: 'loaded'; reply: AuditGetReply };
@@ -361,7 +360,7 @@ export function AnalysisScreen({ auditId, version, fetchImpl }: AnalysisScreenPr
     wanted.current = null;
     void getAuditResult(auditId, version, fetchImpl).then((outcome) => {
       if (!current) return;
-      setLoad(outcome.ok ? { status: 'loaded', reply: outcome.reply } : { status: 'error', message: outcome.error });
+      setLoad(outcome.ok ? { status: 'loaded', reply: outcome.value } : { status: 'error', message: outcome.message });
     });
     return () => {
       current = false;
@@ -377,8 +376,8 @@ export function AnalysisScreen({ auditId, version, fetchImpl }: AnalysisScreenPr
       if (wanted.current !== urlPath) return;
       setContent(
         outcome.ok
-          ? { status: 'loaded', urlPath, content: outcome.reply.content }
-          : { status: 'error', urlPath, message: outcome.error }
+          ? { status: 'loaded', urlPath, content: outcome.value.content }
+          : { status: 'error', urlPath, message: outcome.message }
       );
     });
   };

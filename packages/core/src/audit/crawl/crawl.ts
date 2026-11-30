@@ -23,6 +23,7 @@ import {
   type BrowserManager,
 } from '../../browser.js';
 import { isIpLiteral } from '../../address-class.js';
+import { settleOrGiveUp } from '../../timing.js';
 import { blockChanges } from '../../live-site.js';
 import {
   defaultNetDeps,
@@ -44,6 +45,8 @@ import {
 import type { CrawlFrontierState } from '../../discovery/frontier.js';
 import { skipKey } from '../analysis/broken-links.js';
 import { isCheckoutPath, pageAreaVerdict } from './area-detect.js';
+import { wwwTwin } from '../../same-site.js';
+import { envInt } from '../../env.js';
 import { pathLimitVerdict } from './limits.js';
 import {
   AuditCrawlBlockedError,
@@ -333,7 +336,7 @@ async function pinSiteHosts(start: URL, deps: Pick<NetDeps, 'lookup'>): Promise<
   }
   if (literal) return [];
   const rules = [`MAP ${host} ${ruleAddress(checked.address)}`];
-  const twin = host.startsWith('www.') ? host.slice(4) : `www.${host}`;
+  const twin = wwwTwin(host);
   if (RULE_SAFE_HOST.test(twin)) {
     const twinChecked = await resolvePublic(twin, deps);
     rules.push(`MAP ${twin} ${twinChecked.ok ? ruleAddress(twinChecked.address) : '~NOTFOUND'}`);
@@ -341,16 +344,9 @@ async function pinSiteHosts(start: URL, deps: Pick<NetDeps, 'lookup'>): Promise<
   return rules;
 }
 
-/** Closes the audit's own browser; one that hangs is left after 3 s, as BrowserManager.close does. */
+/** Closes the audit's own browser; one that hangs is left after 3 s, as BrowserManager.close does (both use settleOrGiveUp). */
 async function closeBrowser(browser: Pick<Browser, 'close'>): Promise<void> {
-  let timer: NodeJS.Timeout | undefined;
-  await Promise.race([
-    browser.close().catch(() => {}),
-    new Promise<void>((resolve) => {
-      timer = setTimeout(resolve, 3000);
-    }),
-  ]);
-  clearTimeout(timer);
+  await settleOrGiveUp(browser.close(), 3000);
 }
 
 export async function runAuditCrawl(request: AuditRequest, opts: AuditCrawlOptions = {}): Promise<AuditCrawlResult> {
@@ -520,7 +516,10 @@ export async function runAuditCrawl(request: AuditRequest, opts: AuditCrawlOptio
       ...(deps.sleep ? { sleep: deps.sleep } : {}),
       ...(deps.now ? { now: deps.now } : {}),
       onPageProgress: (event) => opts.onProgress?.(event),
-      ...(process.env.QA_CRAWL_MAX_MINUTES ? {} : { maxDurationMs: AUDIT_MAX_CRAWL_MS }),
+      // A valid QA_CRAWL_MAX_MINUTES lets the Spider use it; anything else keeps the audit's own cap.
+      ...(envInt(process.env, 'QA_CRAWL_MAX_MINUTES', { default: undefined, min: 1 }) === undefined
+        ? { maxDurationMs: AUDIT_MAX_CRAWL_MS }
+        : {}),
       exploreClicks: false,
       followFormActions: false,
       seedSitemap: true,

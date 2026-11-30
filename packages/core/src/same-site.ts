@@ -1,10 +1,16 @@
 import { isIP } from 'node:net';
 import { isOwnSubdomain } from '@qa/checkers';
-import { classifyAddress, isPrivateTextHost } from './address-class.js';
+import { isPrivateHost } from './address-class.js';
 
 /** The host without a leading "www.", lower-cased, so example.com and www.example.com match. */
-function withoutWww(host: string): string {
+export function withoutWww(host: string): string {
   return host.toLowerCase().replace(/^www\./, '');
+}
+
+/** The other spelling of a host: example.com gives www.example.com, and the other way round. Lower-cased. */
+export function wwwTwin(host: string): string {
+  const lower = host.toLowerCase();
+  return lower.startsWith('www.') ? lower.slice(4) : `www.${lower}`;
 }
 
 /**
@@ -42,11 +48,6 @@ export function isSitePath(value: string | undefined): boolean {
   } catch {
     return false;
   }
-}
-
-/** True for this machine or a private network: `localhost`, `*.localhost`, or a non-public IP literal. */
-function isPrivateHost(hostname: string): boolean {
-  return isPrivateTextHost(hostname) || classifyAddress(hostname) !== null;
 }
 
 /**

@@ -10,7 +10,8 @@ import {
   type OwnerAuditQuery,
   type PitchQuery,
 } from '@qa/types/src/browser.js';
-import { NOT_ANSWERING, withQuery } from '../audit-call';
+import { withQuery, type AuditCallResult, type Fetch } from '../audit-call';
+import { NOT_RESPONDING } from '../../../lib/not-responding';
 
 /**
  * The export panel's download links (REQ-021, REQ-022, REQ-019, REQ-025): the Audit Documents
@@ -137,9 +138,7 @@ export async function loadExportTranslation(
 // Saving a file (T-70)
 // ---------------------------------------------------------------------------------------------------
 
-export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
-
-export type DownloadOutcome = { ok: true; fileName: string; blob: Blob } | { ok: false; message: string };
+type Download = { fileName: string; blob: Blob };
 
 const DOWNLOAD_FAILED = 'The file could not be made. Try again.';
 
@@ -186,12 +185,12 @@ export async function fetchDownload(
   url: string,
   fallbackName: string,
   fetchImpl: Fetch = fetch
-): Promise<DownloadOutcome> {
+): Promise<AuditCallResult<Download>> {
   let res: Response;
   try {
     res = await fetchImpl(url, { method: 'GET' });
   } catch {
-    return { ok: false, message: NOT_ANSWERING };
+    return { ok: false, message: NOT_RESPONDING };
   }
   if (!res.ok) {
     let message = DOWNLOAD_FAILED;
@@ -206,7 +205,7 @@ export async function fetchDownload(
   }
   try {
     const blob = await res.blob();
-    return { ok: true, blob, fileName: fileNameFrom(res.headers.get('Content-Disposition'), fallbackName) };
+    return { ok: true, value: { blob, fileName: fileNameFrom(res.headers.get('Content-Disposition'), fallbackName) } };
   } catch {
     return { ok: false, message: DOWNLOAD_FAILED };
   }

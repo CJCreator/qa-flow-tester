@@ -14,7 +14,7 @@ import {
   type ShareLink,
   type ShareLinkKind,
 } from '@qa/types/src/browser.js';
-import { isAuditErrorCode, NOT_ANSWERING } from '../audit-call';
+import { callAudit, jsonInit, type AuditCallResult, type Fetch } from '../audit-call';
 import { RUN_IN_PROGRESS_TEXT } from './saved-api';
 
 /**
@@ -23,10 +23,6 @@ import { RUN_IN_PROGRESS_TEXT } from './saved-api';
  * and list, create and revoke Shared Links (`GET|POST /api/audits/:id/share`, `DELETE /api/audits/:id/share/:linkId`).
  * Every refusal becomes a plain sentence safe to show as-is; status codes and raw errors never reach the screen.
  */
-
-export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
-
-export type ShareOutcome<T> = { ok: true; value: T } | { ok: false; message: string; code?: AuditErrorCode };
 
 /** Shown when the preview needs an AI key and none is saved; the screen links to Settings beside it. */
 export const NO_AI_KEY_MESSAGE =
@@ -70,37 +66,14 @@ function isShareLink(value: unknown): value is ShareLink {
   );
 }
 
-async function call<T>(
+function call<T>(
   url: string,
   init: RequestInit,
   fetchImpl: Fetch,
   fallback: string,
   accept: (body: unknown) => T | null
-): Promise<ShareOutcome<T>> {
-  let res: Response;
-  try {
-    res = await fetchImpl(url, init);
-  } catch {
-    return { ok: false, message: NOT_ANSWERING };
-  }
-  let body: unknown;
-  try {
-    body = await res.json();
-  } catch {
-    body = undefined;
-  }
-  if (res.ok) {
-    const value = accept(body);
-    return value === null ? { ok: false, message: fallback } : { ok: true, value };
-  }
-  const refusal = isRecord(body) ? body : {};
-  const code = isAuditErrorCode(refusal.code) ? refusal.code : undefined;
-  if (code && REFUSALS[code]) return { ok: false, message: REFUSALS[code]!, code };
-  return { ok: false, message: fallback, code };
-}
-
-function jsonInit(method: string, body: unknown): RequestInit {
-  return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+): Promise<AuditCallResult<T>> {
+  return callAudit(url, init, fetchImpl, fallback, accept, REFUSALS, { runnerError: false });
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -113,7 +86,7 @@ export function createPreview(
   version: number,
   language: ShareLanguage,
   fetchImpl: Fetch = fetch
-): Promise<ShareOutcome<PreviewReply['preview']>> {
+): Promise<AuditCallResult<PreviewReply['preview']>> {
   const body: PreviewCreateBody = { version, language };
   return call(
     auditPath(AUDIT_API.createPreview.path, { id: auditId }),
@@ -133,7 +106,7 @@ export function previewUrl(auditId: string, version: number): string {
 }
 
 /** `GET /api/audits/:id/share`: every Shared Link of the Website Audit, revoked ones included. */
-export function listSharedLinks(auditId: string, fetchImpl: Fetch = fetch): Promise<ShareOutcome<ShareLink[]>> {
+export function listSharedLinks(auditId: string, fetchImpl: Fetch = fetch): Promise<AuditCallResult<ShareLink[]>> {
   return call(
     auditPath(AUDIT_API.listShares.path, { id: auditId }),
     { method: AUDIT_API.listShares.method },
@@ -148,7 +121,7 @@ export function createSharedLink(
   auditId: string,
   choice: { version: number; kind: ShareLinkKind; language: ShareLanguage },
   fetchImpl: Fetch = fetch
-): Promise<ShareOutcome<ShareLink>> {
+): Promise<AuditCallResult<ShareLink>> {
   const body: ShareCreateBody = { version: choice.version, kind: choice.kind, language: choice.language };
   return call(
     auditPath(AUDIT_API.createShare.path, { id: auditId }),
@@ -164,7 +137,7 @@ export function revokeSharedLink(
   auditId: string,
   linkId: string,
   fetchImpl: Fetch = fetch
-): Promise<ShareOutcome<ShareLink>> {
+): Promise<AuditCallResult<ShareLink>> {
   return call(
     auditPath(AUDIT_API.revokeShare.path, { id: auditId, linkId }),
     { method: AUDIT_API.revokeShare.method },
@@ -182,7 +155,7 @@ export async function revokeAfterConfirm(
   auditId: string,
   linkId: string,
   fetchImpl: Fetch = fetch
-): Promise<ShareOutcome<ShareLink> | null> {
+): Promise<AuditCallResult<ShareLink> | null> {
   if (!(await confirmed())) return null;
   return revokeSharedLink(auditId, linkId, fetchImpl);
 }

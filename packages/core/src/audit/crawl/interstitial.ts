@@ -8,6 +8,7 @@
  *   crawl fails with a plain sentence instead of finishing "done" with the wrong page.
  */
 import type { BrowserContext, Page } from 'playwright';
+import { isSameSite } from '../../same-site.js';
 
 /** Sent on same-site requests only: they are what a tunnel's warning page waits for. */
 export const TUNNEL_SKIP_HEADERS: Readonly<Record<string, string>> = {
@@ -15,17 +16,10 @@ export const TUNNEL_SKIP_HEADERS: Readonly<Record<string, string>> = {
   'ngrok-skip-browser-warning': '1',
 };
 
-/** The start host and its www twin, which the crawl treats as one site. */
-export function siteHosts(start: URL): Set<string> {
-  const host = start.hostname.toLowerCase();
-  const twin = host.startsWith('www.') ? host.slice(4) : `www.${host}`;
-  return new Set([host, twin]);
-}
-
-/** True when `url` is on the audited site (same host or its www twin). Never for other sites. */
-export function isAuditedSite(url: string, hosts: ReadonlySet<string>): boolean {
+/** True when `url` is on the audited site: the start's host and port, or its www twin (same-site.ts). Never for other sites. */
+export function isAuditedSite(url: string, start: URL): boolean {
   try {
-    return hosts.has(new URL(url).hostname.toLowerCase());
+    return isSameSite(new URL(url).host, start.host);
   } catch {
     return false;
   }
@@ -37,10 +31,9 @@ export function isAuditedSite(url: string, hosts: ReadonlySet<string>): boolean 
  * decides whether it is sent. Other sites never see the headers.
  */
 export async function addTunnelSkipHeaders(context: Pick<BrowserContext, 'route'>, start: URL): Promise<void> {
-  const hosts = siteHosts(start);
   await context.route('**/*', async (route) => {
     const request = route.request();
-    if (!isAuditedSite(request.url(), hosts)) return route.fallback();
+    if (!isAuditedSite(request.url(), start)) return route.fallback();
     return route.fallback({ headers: { ...request.headers(), ...TUNNEL_SKIP_HEADERS } });
   });
 }

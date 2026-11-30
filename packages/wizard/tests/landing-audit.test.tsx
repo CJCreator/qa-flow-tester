@@ -1,3 +1,4 @@
+import { inQuery } from './helpers/query';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
@@ -27,7 +28,7 @@ async function landingMarkup(): Promise<string> {
 async function newCheckupMarkup(form: CheckupForm): Promise<string> {
   const { NewCheckupScreen } = await import('../src/screens/NewCheckupScreen');
   return renderToStaticMarkup(
-    createElement(NewCheckupScreen, {
+    createElement(inQuery(NewCheckupScreen), {
       ai: { configured: true, model: 'm' },
       onKeySaved: () => undefined,
       form,
@@ -137,7 +138,7 @@ describe('new check-up screen', () => {
   it('has exactly one primary button, also with the Connect the AI panel showing', async () => {
     const { NewCheckupScreen } = await import('../src/screens/NewCheckupScreen');
     const html = renderToStaticMarkup(
-      createElement(NewCheckupScreen, {
+      createElement(inQuery(NewCheckupScreen), {
         ai: { configured: false, model: '' } as never,
         onKeySaved: () => undefined,
         form: EMPTY_FORM,
@@ -157,7 +158,7 @@ describe('new check-up screen', () => {
   it('says only a public address works on the shared copy, in a hint outside the label', async () => {
     const { NewCheckupScreen } = await import('../src/screens/NewCheckupScreen');
     const html = renderToStaticMarkup(
-      createElement(NewCheckupScreen, {
+      createElement(inQuery(NewCheckupScreen), {
         ai: { configured: true, model: 'm' },
         onKeySaved: () => undefined,
         form: EMPTY_FORM,

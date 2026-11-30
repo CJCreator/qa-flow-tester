@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { skipToken, useQuery } from '@tanstack/react-query';
 import { WorkingLine, workingId } from '../components/DisabledReason';
 import type { RunSummary } from '@qa/types';
 import {
@@ -50,6 +51,7 @@ import {
 import { SignInRow } from '../components/SignInRow';
 import { formatWhen, scrollBehavior } from '../lib/format';
 import { Link, PATHS } from '../lib/router';
+import { queryKeys } from '../lib/query-keys';
 import { useDocumentTitle } from '../lib/title';
 import { hostOf, normalizeUrl } from '../lib/url';
 
@@ -103,20 +105,20 @@ function testCopyOf(facts: SiteFacts, form: CheckupForm): { natural: boolean; sh
 
 /** About how many AI requests the scan needs, asked a moment after the address or page count settles. */
 function useAiEstimate(url: string | null, maxPages: number): AiEstimate | null {
-  const [estimate, setEstimate] = useState<AiEstimate | null>(null);
+  // The address and page count count as settled once they have stopped changing for a moment.
+  const [settled, setSettled] = useState<{ url: string; maxPages: number } | null>(null);
   useEffect(() => {
-    setEstimate(null);
+    setSettled(null);
     if (!url) return;
-    let cancelled = false;
-    const timer = setTimeout(() => {
-      void estimateAi(url, maxPages).then((e) => !cancelled && setEstimate(e));
-    }, CHECK_DELAY_MS);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
+    const timer = setTimeout(() => setSettled({ url, maxPages }), CHECK_DELAY_MS);
+    return () => clearTimeout(timer);
   }, [url, maxPages]);
-  return estimate;
+  const query = useQuery({
+    queryKey: queryKeys.aiEstimate(settled?.url ?? '', settled?.maxPages ?? 0),
+    queryFn: settled ? () => estimateAi(settled.url, settled.maxPages) : skipToken,
+    gcTime: 0,
+  });
+  return settled ? (query.data ?? null) : null;
 }
 
 export function NewCheckupScreen({

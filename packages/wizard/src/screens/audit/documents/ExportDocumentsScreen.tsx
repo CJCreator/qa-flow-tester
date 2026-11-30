@@ -31,11 +31,11 @@ import {
   translationNote,
   type DownloadKind,
   type ExportChoice,
-  type Fetch,
   type ExportLanguage,
   type OwnerAuditChoice,
   type PitchChoice,
 } from './export-api';
+import type { Fetch } from '../audit-call';
 
 const DOCUMENT_LABEL: Readonly<Record<AuditDocumentKind, string>> = {
   structure: 'Structure',
@@ -463,8 +463,8 @@ export function ExportDocumentsScreen({
     setDone(null);
     const outcome = await fetchDownload(url, fallbackFileName(kind, format), fetchImpl);
     if (outcome.ok) {
-      saveFile(outcome.blob, outcome.fileName);
-      setDone({ kind, fileName: outcome.fileName });
+      saveFile(outcome.value.blob, outcome.value.fileName);
+      setDone({ kind, fileName: outcome.value.fileName });
     } else {
       setError(outcome.message);
       setErrorKind(kind);

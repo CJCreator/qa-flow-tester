@@ -1,27 +1,18 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { BenchmarkJob } from '@qa/types';
 import { deleteBenchmark, getBenchmark, listBenchmarks, plainMessage, RunnerError, startBenchmark } from '../api';
 import { useConfirm } from '../components/ConfirmDialog';
 import { ErrorMessage, Spinner } from '../components/text';
 import { Badge, LoadError, Page, PageHeader } from '../components/ui';
 import { addressFromSearch } from '../lib/form';
-import { scrollBehavior } from '../lib/format';
+import { count, formatWhen, scrollBehavior } from '../lib/format';
+import { queryKeys } from '../lib/query-keys';
 import { Link, PATHS } from '../lib/router';
 import { useDocumentTitle } from '../lib/title';
 import { hostOf } from '../lib/url';
 
 const POLL_MS = 1500;
-
-function count(n: number, noun: string): string {
-  return `${n} ${noun}${n === 1 ? '' : 's'}`;
-}
-
-function when(iso: string): string {
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime())
-    ? ''
-    : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-}
 
 /** One yes/no cell of the pattern table: the mark is for the eye, the words for a screen reader. */
 function Mark({ yes }: { yes: boolean }) {
@@ -82,8 +73,17 @@ export function BenchmarkScreen({ initialTargetUrl }: { initialTargetUrl?: strin
   const [refUrl, setRefUrl] = useState('');
   const [refName, setRefName] = useState('');
   const [job, setJob] = useState<BenchmarkJob | null>(null);
-  const [history, setHistory] = useState<BenchmarkJob[]>([]);
-  const [historyState, setHistoryState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const queryClient = useQueryClient();
+  // Read fresh each time the screen opens (gcTime 0): the one still running is picked up from it.
+  const historyQuery = useQuery({ queryKey: queryKeys.benchmarks, queryFn: listBenchmarks, gcTime: 0 });
+  const history = historyQuery.data ?? [];
+  // A refresh that fails keeps the list already shown: the action it follows has its own message.
+  const historyState: 'loading' | 'ready' | 'error' = historyQuery.data
+    ? 'ready'
+    : historyQuery.isFetching
+      ? 'loading'
+      : 'error';
+  const pickedRunning = useRef(false);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -104,31 +104,15 @@ export function BenchmarkScreen({ initialTargetUrl }: { initialTargetUrl?: strin
         : null;
   const result = job?.status === 'done' ? (job.result ?? null) : null;
 
-  // A refresh that fails keeps the list already shown: the action it follows has its own message.
-  const refreshHistory = useCallback(async () => {
-    try {
-      setHistory(await listBenchmarks());
-    } catch {
-      // keep the current list
-    }
-  }, []);
+  const refreshHistory = () => queryClient.invalidateQueries({ queryKey: queryKeys.benchmarks });
 
-  // On opening: the kept comparisons, and the one still running if you left while it ran.
-  const loadHistory = useCallback(() => {
-    setHistoryState('loading');
-    void (async () => {
-      try {
-        const list = await listBenchmarks();
-        setHistory(list);
-        setHistoryState('ready');
-        const live = list.find((j) => j.status === 'running');
-        if (live) setJob(live);
-      } catch {
-        setHistoryState('error');
-      }
-    })();
-  }, []);
-  useEffect(loadHistory, [loadHistory]);
+  // On opening: the one still running if you left while it ran.
+  useEffect(() => {
+    if (!historyQuery.data || pickedRunning.current) return;
+    pickedRunning.current = true;
+    const live = historyQuery.data.find((j) => j.status === 'running');
+    if (live) setJob(live);
+  }, [historyQuery.data]);
 
   // A comparison that appears (finished or opened) takes focus, so a keyboard or screen reader lands on it.
   const resultId = result ? job?.id : null;
@@ -169,7 +153,7 @@ export function BenchmarkScreen({ initialTargetUrl }: { initialTargetUrl?: strin
       cancelled = true;
       window.clearTimeout(timer.current);
     };
-  }, [runningId, refreshHistory, pollTry]);
+  }, [runningId, pollTry]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -368,7 +352,7 @@ export function BenchmarkScreen({ initialTargetUrl }: { initialTargetUrl?: strin
           className="space-y-8 rounded-card"
         >
           <p className="text-sm text-ink-soft">
-            {result.ourProduct.name} compared with {result.referenceProduct.name}, {when(result.createdAt)}.
+            {result.ourProduct.name} compared with {result.referenceProduct.name}, {formatWhen(result.createdAt)}.
           </p>
 
           <section className="space-y-4" aria-labelledby="effort-title">
@@ -391,32 +375,32 @@ export function BenchmarkScreen({ initialTargetUrl }: { initialTargetUrl?: strin
                 title="Steps"
                 ourName={result.ourProduct.name}
                 refName={result.referenceProduct.name}
-                ours={count(result.ourProduct.scorecard.totalSteps, 'step')}
-                theirs={count(result.referenceProduct.scorecard.totalSteps, 'step')}
+                ours={count(result.ourProduct.scorecard.totalSteps, 'step', 'steps')}
+                theirs={count(result.referenceProduct.scorecard.totalSteps, 'step', 'steps')}
                 note={
                   result.delta.stepDifference <= 0
                     ? 'Fewer steps than the other site, or the same.'
-                    : `${count(result.delta.stepDifference, 'extra step')} compared with the other site.`
+                    : `${count(result.delta.stepDifference, 'extra step', 'extra steps')} compared with the other site.`
                 }
               />
               <ScoreCard
                 title="Form fields"
                 ourName={result.ourProduct.name}
                 refName={result.referenceProduct.name}
-                ours={count(result.ourProduct.scorecard.totalFields, 'field')}
-                theirs={count(result.referenceProduct.scorecard.totalFields, 'field')}
+                ours={count(result.ourProduct.scorecard.totalFields, 'field', 'fields')}
+                theirs={count(result.referenceProduct.scorecard.totalFields, 'field', 'fields')}
                 note={
                   result.delta.fieldDifference <= 0
                     ? 'Fewer fields than the other site, or the same.'
-                    : `${count(result.delta.fieldDifference, 'more field')} than the other site.`
+                    : `${count(result.delta.fieldDifference, 'more field', 'more fields')} than the other site.`
                 }
               />
               <ScoreCard
                 title="Clicks to get there"
                 ourName={result.ourProduct.name}
                 refName={result.referenceProduct.name}
-                ours={count(result.ourProduct.scorecard.clickDepth, 'click')}
-                theirs={count(result.referenceProduct.scorecard.clickDepth, 'click')}
+                ours={count(result.ourProduct.scorecard.clickDepth, 'click', 'clicks')}
+                theirs={count(result.referenceProduct.scorecard.clickDepth, 'click', 'clicks')}
                 note="Interactions needed on the way."
               />
             </div>
@@ -552,7 +536,7 @@ export function BenchmarkScreen({ initialTargetUrl }: { initialTargetUrl?: strin
         </h2>
         {historyState === 'loading' && <Spinner label="Loading earlier comparisons…" />}
         {historyState === 'error' && (
-          <LoadError title="Earlier comparisons couldn’t be loaded" onRetry={loadHistory}>
+          <LoadError title="Earlier comparisons couldn’t be loaded" onRetry={() => void historyQuery.refetch()}>
             The runner didn’t answer. Try again.
           </LoadError>
         )}
@@ -569,7 +553,7 @@ export function BenchmarkScreen({ initialTargetUrl }: { initialTargetUrl?: strin
                     {hostOf(h.refUrl)}
                   </span>
                   <span className="block text-xs text-ink-soft">
-                    {when(h.startedAt)}
+                    {formatWhen(h.startedAt)}
                     {h.status === 'running' ? ' · running now' : h.status === 'failed' ? ' · didn’t finish' : ''}
                   </span>
                 </div>

@@ -21,8 +21,8 @@ import {
   revokeSharedLink,
   sharedLinkAddress,
   withLink,
-  type Fetch,
 } from '../src/screens/audit/saved/share-api';
+import type { Fetch } from '../src/screens/audit/audit-call';
 
 // ---------------------------------------------------------------------------------------------------
 // Fixtures
@@ -220,12 +220,17 @@ describe('Shared Link calls', () => {
     expect(outcome).toMatchObject({ ok: false, code: 'ERR_LINK_GONE' });
     if (!outcome.ok) expect(outcome.message).not.toMatch(/410|db row/);
 
+    const odd = fakeFetch({ status: 500, body: { error: 'db row 4 exploded', code: 'ERR_PIPELINE' } });
+    const unknown = await listSharedLinks(AUDIT_ID, odd.fetchImpl);
+    expect(unknown).toMatchObject({ ok: false, code: 'ERR_PIPELINE' });
+    if (!unknown.ok) expect(unknown.message).not.toMatch(/db row/);
+
     const down: Fetch = async () => {
       throw new TypeError('fetch failed');
     };
     const failed = await listSharedLinks(AUDIT_ID, down);
     expect(failed.ok).toBe(false);
-    if (!failed.ok) expect(failed.message).toMatch(/not answering/);
+    if (!failed.ok) expect(failed.message).toMatch(/isn’t responding/);
   });
 });
 

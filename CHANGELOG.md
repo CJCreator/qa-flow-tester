@@ -33,6 +33,11 @@ All notable changes. Format follows [Keep a Changelog](https://keepachangelog.co
 
 ### Changed
 
+- Error replies are consistent: an unknown audit id is always "not found"; replies and live updates never show internal error text (a fixed sentence, detail in the server log; sign-in and site-blocked messages are kept); a request that is too large, sign-in included, answers 413 "The request is too large." and closes the connection (ADR 0052)
+- Whole-number settings take a plain whole number in range, else the default; `QA_CRAWL_MAX_MINUTES=abc` no longer turns the audit crawl cap off; the CI command still refuses bad values (ADR 0053)
+- Same site counts the port: the Website Audit crawl no longer treats another port on the same hostname as the audited site (ADR 0054)
+- `RUNNER_BETA` accepts `1` or `true` everywhere
+- One "not responding" sentence on every screen; Benchmark dates read day-month-year
 - Finding fingerprints no longer change when a count or quoted value in the title changes; `findings.json` schemaVersion is 2. Fingerprints change once on upgrade.
 - Denial Plan Items are now Intent Denied (`intent: 'denied'` replaces `kind: 'denial'`); saved Plans and site memory with the old value still load (ADR 0024)
 - The CI command takes Product Context with `--docs` (or `QA_DOCS`); a docs URL still works in the wizard and runner only

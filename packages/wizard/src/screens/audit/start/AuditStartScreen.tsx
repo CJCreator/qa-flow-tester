@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { AuditStartErrors, AuditStartReply } from '@qa/types/src/browser.js';
+import type { AuditStartBody, AuditStartErrors, AuditStartReply } from '@qa/types/src/browser.js';
 import { getStatus } from '../../../api';
 import { ErrorMessage, Spinner } from '../../../components/text';
 import { Disclosure, Page, PageHeader } from '../../../components/ui';
@@ -24,10 +24,10 @@ import {
 } from './audit-start-form';
 import {
   auditStoppedText,
-  submitAuditStart,
+  startAudit,
   watchAudit,
   type AuditEventSourceFactory,
-  type AuditStartOutcome,
+  type AuditStartResult,
   type RunningInfo,
 } from './audit-start-api';
 import { applyAuditEvent, AuditProgress, type AuditProgressState } from './AuditProgress';
@@ -275,7 +275,7 @@ function hostOf(address: string): string {
 
 export interface AuditStartScreenProps {
   /** Overrides for tests: the request and the stream. */
-  submit?: (form: AuditStartForm) => Promise<AuditStartOutcome>;
+  submit?: (body: AuditStartBody) => Promise<AuditStartResult>;
   openSource?: AuditEventSourceFactory;
   /** Overrides for tests: the shared copy's page cap, instead of asking `/api/runner/status`. */
   maxPagesCap?: number | null;
@@ -286,7 +286,7 @@ export interface AuditStartScreenProps {
  * (ADR 0033). A Website Audit has no release verdict, so nothing here judges the website.
  */
 export function AuditStartScreen({
-  submit = submitAuditStart,
+  submit = startAudit,
   openSource,
   maxPagesCap: capOverride,
 }: AuditStartScreenProps = {}) {
@@ -364,32 +364,28 @@ export function AuditStartScreen({
   const onSubmit = async () => {
     setMessage(null);
     setBusyRun(null);
-    // Over the shared copy's cap: say so here, before any request.
-    if (maxPagesCap != null) {
-      const check = checkAuditStartForm(form, maxPagesCap);
-      if (!check.ok && check.errors.maxPages) {
-        focusAfterRefusal.current = firstErrorField(check.errors);
-        setErrors(check.errors);
-        return;
-      }
+    // A form that fails the check (or is over the shared copy's cap) says so here, before any request (REQ-001 AC-3).
+    const check = checkAuditStartForm(form, maxPagesCap);
+    if (!check.ok) {
+      focusAfterRefusal.current = firstErrorField(check.errors);
+      setErrors(check.errors);
+      return;
     }
     setStarting(true);
-    const outcome = await submit(form);
+    const outcome = await submit(check.body);
     setStarting(false);
-    if (outcome.kind === 'started') {
+    if (outcome.ok) {
       setErrors({});
       setProgress({ status: 'starting' });
       setDoneVersion(null);
-      setStarted({ reply: outcome.reply, address: form.address.trim() });
+      setStarted({ reply: outcome.value, address: form.address.trim() });
       return;
     }
     const fieldErrors = outcome.errors ?? {};
     focusAfterRefusal.current = firstErrorField(fieldErrors);
     setErrors(fieldErrors);
-    if (outcome.kind === 'refused') {
-      setMessage(outcome.message);
-      setBusyRun(outcome.running ?? null);
-    }
+    setMessage(outcome.message);
+    setBusyRun(outcome.running ?? null);
   };
 
   const finished = progress.status === 'done' || progress.status === 'stopped';

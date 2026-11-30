@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { reasonId } from '../components/DisabledReason';
 import type { FindingSeverity, RunSummary } from '@qa/types';
 import { deleteRun, listRuns, RunnerError } from '../api';
@@ -8,6 +9,7 @@ import { Badge, EmptyState, LoadError, Page, PageHeader } from '../components/ui
 import { neighbourAfterDelete } from '../lib/checkup-focus';
 import { count, formatDay, formatWhen } from '../lib/format';
 import { Link, PATHS } from '../lib/router';
+import { queryKeys } from '../lib/query-keys';
 import { useDocumentTitle } from '../lib/title';
 
 const COUNT_WORDS: Array<[FindingSeverity, string, string]> = [
@@ -43,23 +45,19 @@ export function PastCheckupsScreen({
   actionError: string | null;
 }) {
   useDocumentTitle('Past check-ups');
-  const [runs, setRuns] = useState<RunSummary[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const runsQuery = useQuery({ queryKey: queryKeys.runs, queryFn: listRuns });
+  const runs = runsQuery.data ?? null;
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const loadError = runsQuery.error
+    ? runsQuery.error instanceof RunnerError
+      ? runsQuery.error.message
+      : 'Couldn’t list your past check-ups. Try again.'
+    : null;
+  const error = deleteError ?? loadError;
   const listRef = useRef<HTMLDivElement>(null);
   // Where focus goes after a delete: a check-up id, '' for the page heading, or null for nothing pending.
   const pendingFocus = useRef<string | null>(null);
-
-  const load = useCallback(() => {
-    listRuns()
-      .then((list) => {
-        setRuns(list);
-        setError(null);
-      })
-      .catch((err) =>
-        setError(err instanceof RunnerError ? err.message : 'Couldn’t list your past check-ups. Try again.')
-      );
-  }, []);
-  useEffect(load, [load]);
 
   // After a delete the row is gone, so focus moves to the next row of the site, else to the heading.
   useEffect(() => {
@@ -91,10 +89,10 @@ export function PastCheckupsScreen({
     pendingFocus.current = neighbourAfterDelete(runs ?? [], run.runId) ?? '';
     try {
       await deleteRun(run.runId);
-      setRuns((list) => list?.filter((r) => r.runId !== run.runId) ?? null);
+      queryClient.setQueryData<RunSummary[]>(queryKeys.runs, (list) => list?.filter((r) => r.runId !== run.runId));
     } catch (err) {
       pendingFocus.current = null;
-      setError(err instanceof RunnerError ? err.message : 'The check-up couldn’t be deleted. Try again.');
+      setDeleteError(err instanceof RunnerError ? err.message : 'The check-up couldn’t be deleted. Try again.');
     }
   };
 
@@ -116,7 +114,13 @@ export function PastCheckupsScreen({
       />
 
       {error && !runs ? (
-        <LoadError title="Your past check-ups couldn’t be loaded" onRetry={load}>
+        <LoadError
+          title="Your past check-ups couldn’t be loaded"
+          onRetry={() => {
+            setDeleteError(null);
+            void runsQuery.refetch();
+          }}
+        >
           {error}
         </LoadError>
       ) : (

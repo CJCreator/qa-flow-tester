@@ -18,6 +18,7 @@ import { makeOutboundFetch, type OutboundFetchFn } from '../../safe-net.js';
 import { RobotsPolicy, ROBOTS_USER_AGENT_TOKEN } from '../../competitive/robots.js';
 import { HostPacer } from '../../host-pacer.js';
 import { AUDIT_MIN_GAP_MS, AUDIT_PAGE_TIMEOUT_MS } from '../crawl/crawl.js';
+import { isSameSite } from '../../same-site.js';
 
 /** A competitor page body larger than this is cut: the facts sit near the top. */
 export const COMPETITOR_PAGE_MAX_BYTES = 2_000_000;
@@ -178,7 +179,6 @@ export function keyPages(
   max: number
 ): Array<{ urlPath: string; type: CompetitorPageType }> {
   const base = new URL(origin);
-  const twin = base.hostname.startsWith('www.') ? base.hostname.slice(4) : `www.${base.hostname}`;
   const found: Array<{ urlPath: string; type: CompetitorPageType }> = [];
   const seen = new Set<string>(['/']);
   for (const link of menuLinks(homeHtml)) {
@@ -189,7 +189,7 @@ export function keyPages(
       continue;
     }
     if (url.protocol !== 'http:' && url.protocol !== 'https:') continue;
-    if (url.hostname !== base.hostname && url.hostname !== twin) continue;
+    if (!isSameSite(url.host, base.host)) continue;
     const urlPath = url.pathname || '/';
     if (seen.has(urlPath)) continue;
     const type = pageTypeOf(urlPath, link.text);

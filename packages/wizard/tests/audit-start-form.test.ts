@@ -16,7 +16,6 @@ import {
   parseAuditEvent,
   startAudit,
   stopAudit,
-  submitAuditStart,
   watchAudit,
   type AuditEventSource,
 } from '../src/screens/audit/start/audit-start-api';
@@ -159,19 +158,18 @@ describe('Website Audit start form: the client-side check (REQ-001 AC-3)', () =>
     });
   });
 
-  it('sends no request when the form fails the check', async () => {
-    const fetchImpl = vi.fn();
-    const outcome = await submitAuditStart(form({ address: 'example dot com' }), fetchImpl);
-    expect(outcome.kind).toBe('invalid');
-    expect(fetchImpl).not.toHaveBeenCalled();
+  it('fails the check for a form that is not valid, so the screen sends nothing', () => {
+    expect(checkAuditStartForm(form({ address: 'example dot com' })).ok).toBe(false);
   });
 });
 
 describe('Website Audit start request: POST /api/audits (REQ-001 AC-2)', () => {
   it('posts the checked body as JSON and returns the audit id on 202', async () => {
     const fetchImpl = vi.fn(async () => reply(202, { auditId: 'abcd1234', version: 1 }));
-    const outcome = await submitAuditStart(form({ maxPages: '10' }), fetchImpl);
-    expect(outcome).toEqual({ kind: 'started', reply: { auditId: 'abcd1234', version: 1 } });
+    const check = checkAuditStartForm(form({ maxPages: '10' }));
+    if (!check.ok) throw new Error('the form should pass its check');
+    const outcome = await startAudit(check.body, fetchImpl);
+    expect(outcome).toEqual({ ok: true, value: { auditId: 'abcd1234', version: 1 } });
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     const [path, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
     expect(path).toBe('/api/audits');
@@ -189,8 +187,8 @@ describe('Website Audit start request: POST /api/audits (REQ-001 AC-2)', () => {
     const outcome = await startAudit(toAuditStartBody(form()), async () =>
       reply(422, { error: 'ECONNREFUSED 10.0.0.1:443', code: 'ERR_UNREACHABLE' })
     );
-    expect(outcome.kind).toBe('refused');
-    if (outcome.kind !== 'refused') return;
+    expect(outcome.ok).toBe(false);
+    if (outcome.ok) return;
     expect(outcome.code).toBe('ERR_UNREACHABLE');
     expect(outcome.message).toMatch(/^This address cannot be audited: the website did not answer/);
     expect(outcome.message).not.toContain('ECONNREFUSED');
@@ -200,7 +198,7 @@ describe('Website Audit start request: POST /api/audits (REQ-001 AC-2)', () => {
     const outcome = await startAudit(toAuditStartBody(form()), async () =>
       reply(400, { error: 'private', code: 'ERR_PRIVATE_ADDRESS' })
     );
-    expect(outcome.kind === 'refused' && outcome.message).toMatch(
+    expect(!outcome.ok && outcome.message).toMatch(
       /^This address cannot be audited: it points to a private or local network/
     );
   });
@@ -214,7 +212,7 @@ describe('Website Audit start request: POST /api/audits (REQ-001 AC-2)', () => {
       })
     );
     expect(outcome).toEqual({
-      kind: 'refused',
+      ok: false,
       code: 'ERR_INVALID_AUDIT',
       message: 'Some fields need a change. See the message next to each one.',
       errors: { maxPages: 'Max pages must be a whole number from 1 to 1000.' },
@@ -225,7 +223,7 @@ describe('Website Audit start request: POST /api/audits (REQ-001 AC-2)', () => {
     const outcome = await startAudit(toAuditStartBody(form()), async () =>
       reply(409, { error: 'busy', code: 'ERR_RUN_IN_PROGRESS' })
     );
-    expect(outcome.kind === 'refused' && outcome.message).toBe(
+    expect(!outcome.ok && outcome.message).toBe(
       'Another Check-up, benchmark or Website Audit is in progress. Start this Website Audit when it has finished.'
     );
   });
@@ -234,37 +232,37 @@ describe('Website Audit start request: POST /api/audits (REQ-001 AC-2)', () => {
     const blocked = await startAudit(toAuditStartBody(form()), async () =>
       reply(422, { error: 'challenge page', code: 'ERR_SITE_BLOCKED' })
     );
-    expect(blocked.kind === 'refused' && blocked.message).toMatch(/^This website blocks automated visitors/);
+    expect(!blocked.ok && blocked.message).toMatch(/^This website blocks automated visitors/);
 
     const dns = await startAudit(toAuditStartBody(form()), async () =>
       reply(422, { error: 'ENOTFOUND', code: 'ERR_DNS' })
     );
-    expect(dns.kind === 'refused' && dns.message).toMatch(/domain name and try again/);
+    expect(!dns.ok && dns.message).toMatch(/domain name and try again/);
 
     const launch = await startAudit(toAuditStartBody(form()), async () =>
       reply(500, { error: 'browser launch failed', code: 'ERR_BROWSER_LAUNCH' })
     );
-    expect(launch.kind === 'refused' && launch.message).toMatch(/browser could not start/);
+    expect(!launch.ok && launch.message).toMatch(/browser could not start/);
 
     const pipeline = await startAudit(toAuditStartBody(form()), async () =>
       reply(500, { error: 'pipeline failed', code: 'ERR_PIPELINE' })
     );
-    expect(pipeline.kind === 'refused' && pipeline.message).toMatch(/could not finish saving/);
+    expect(!pipeline.ok && pipeline.message).toMatch(/could not finish saving/);
   });
 
   it('includes running info and specific message on 409 ERR_RUN_IN_PROGRESS', async () => {
     const checkupBusy = await startAudit(toAuditStartBody(form()), async () =>
       reply(409, { error: 'busy', code: 'ERR_RUN_IN_PROGRESS', running: { kind: 'checkup', href: '/check' } })
     );
-    expect(checkupBusy.kind).toBe('refused');
-    if (checkupBusy.kind !== 'refused') return;
+    expect(checkupBusy.ok).toBe(false);
+    if (checkupBusy.ok) return;
     expect(checkupBusy.message).toBe('A Check-up is in progress. Start this Website Audit when it has finished.');
     expect(checkupBusy.running).toEqual({ kind: 'checkup', href: '/check' });
 
     const auditBusy = await startAudit(toAuditStartBody(form()), async () =>
       reply(409, { error: 'busy', code: 'ERR_RUN_IN_PROGRESS', running: { kind: 'audit', href: '/audits/123' } })
     );
-    expect(auditBusy.kind === 'refused' && auditBusy.message).toBe(
+    expect(!auditBusy.ok && auditBusy.message).toBe(
       'A Website Audit is in progress. Start this Website Audit when it has finished.'
     );
   });
@@ -283,15 +281,15 @@ describe('Website Audit start request: POST /api/audits (REQ-001 AC-2)', () => {
     const other = await startAudit(toAuditStartBody(form()), async () =>
       reply(429, { error: 'The shared copy limit is reached for today.', code: 'ERR_BETA_LIMIT' })
     );
-    expect(other.kind === 'refused' && other.message).toBe('The shared copy limit is reached for today.');
+    expect(!other.ok && other.message).toBe('The shared copy limit is reached for today.');
 
     const down = await startAudit(toAuditStartBody(form()), async () => {
       throw new TypeError('Failed to fetch');
     });
-    expect(down.kind === 'refused' && down.message).toMatch(/^The tool is not answering/);
+    expect(!down.ok && down.message).toMatch(/^Release check-up isn’t responding/);
 
     const garbled = await startAudit(toAuditStartBody(form()), async () => reply(202, undefined));
-    expect(garbled.kind === 'refused' && garbled.message).toMatch(/^The tool is not answering/);
+    expect(!garbled.ok && garbled.message).toMatch(/^Release check-up isn’t responding/);
     expect(auditErrorText('NOPE', '')).toBe('The Website Audit could not start. Try again.');
   });
 });

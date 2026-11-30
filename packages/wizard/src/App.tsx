@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import type { ReleaseReport, ReviewPlan, RoleCredential, RunSummary } from '@qa/types';
+import { QueryClientProvider, skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ReleaseReport, ReviewPlan, RoleCredential } from '@qa/types';
 import {
   abortRun,
   approvePlan,
@@ -18,7 +19,6 @@ import {
   type RunnerStatus,
   type SiteFacts,
   type StartRunRequest,
-  type WaitingPlan,
 } from './api';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { useConfirm } from './components/ConfirmDialog';
@@ -33,6 +33,8 @@ import { CommandPalette } from './components/CommandPalette';
 import { useRunnerConnection } from './hooks/useRunnerConnection';
 import { useRunnerStream } from './hooks/useRunnerStream';
 import { usePollBackoff } from './hooks/usePollBackoff';
+import { createQueryClient } from './lib/query-client';
+import { queryKeys } from './lib/query-keys';
 import {
   DEFAULT_MAX_PAGES,
   EMPTY_FORM,
@@ -181,21 +183,42 @@ async function rememberedFor(targetUrl: string): Promise<SiteFacts['remembered']
   }
 }
 
+/** The app, with the one place its server answers are kept. */
 export default function App() {
+  const [queryClient] = useState(createQueryClient);
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AppBody />
+    </QueryClientProvider>
+  );
+}
+
+function AppBody() {
+  const queryClient = useQueryClient();
   const pathname = usePathname();
   const route = matchRoute(pathname);
   // The public landing page needs no runner, so it neither waits for one nor polls for one.
   const { reachable, checks, wake } = useRunnerConnection(route.name !== 'landing');
   const { confirm, choose, dialog } = useConfirm();
 
-  const [status, setStatus] = useState<RunnerStatus | null>(null);
-  const [ai, setAi] = useState<AiSetup | null>(null);
+  // The runner's status has no fetcher of its own: reads (reconcile, below) and events write it into the cache.
+  const statusQuery = useQuery<RunnerStatus | null>({ queryKey: queryKeys.status, queryFn: skipToken });
+  const status = statusQuery.data ?? null;
+  const setStatus = (next: RunnerStatus | ((s: RunnerStatus | null) => RunnerStatus | null)) =>
+    queryClient.setQueryData<RunnerStatus | null>(queryKeys.status, (old) =>
+      typeof next === 'function' ? next(old ?? null) : next
+    );
+  const aiQuery = useQuery({ queryKey: queryKeys.aiSetup, queryFn: getAiSetup, enabled: reachable });
+  const ai = aiQuery.data ?? null;
+  const setAi = (next: AiSetup | ((a: AiSetup | null) => AiSetup)) =>
+    queryClient.setQueryData<AiSetup>(queryKeys.aiSetup, (old) =>
+      typeof next === 'function' ? next(old ?? null) : next
+    );
   // The new check-up form lives here, so changing screens or adding the key never loses it.
   const [form, setForm] = useState<CheckupForm>(() => ({
     ...EMPTY_FORM,
     address: readsAddressParam(matchRoute(window.location.pathname)) ? addressFromSearch(window.location.search) : '',
   }));
-  const [plan, setPlan] = useState<ReviewPlan | null>(null);
   const [planNotice, setPlanNotice] = useState<PlanNotice | null>(null);
   const [planUpdate, setPlanUpdate] = useState<PlanUpdateState>({ running: false });
   const [approveError, setApproveError] = useState<string | null>(null);
@@ -206,11 +229,10 @@ export default function App() {
   const [feed, setFeed] = useState<FeedState>(() => initialFeed('product'));
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
-  const [recent, setRecent] = useState<RunSummary[] | null>(null);
-  const [waitingPlans, setWaitingPlans] = useState<WaitingPlan[]>([]);
-  // The plan couldn't be fetched (Retry asks again), the runner missed a poll, a stop didn't work.
-  const [planError, setPlanError] = useState(false);
-  const [planTry, setPlanTry] = useState(0);
+  const recent = useQuery({ queryKey: queryKeys.runs, queryFn: listRuns, enabled: reachable }).data ?? null;
+  const waitingPlans =
+    useQuery({ queryKey: queryKeys.waitingPlans, queryFn: listWaitingPlans, enabled: reachable }).data ?? [];
+  // The runner missed a poll, a stop didn't work.
   const [missedPoll, setMissedPoll] = useState(false);
   const [stopError, setStopError] = useState<string | null>(null);
   /** Set by Back and Forward: the next status read must not snap the person forward. */
@@ -221,11 +243,9 @@ export default function App() {
   const planningStartedAt = useRef<number | null>(null);
 
   const refreshRecent = useCallback(() => {
-    listRuns()
-      .then(setRecent)
-      .catch(() => {});
-    void listWaitingPlans().then(setWaitingPlans);
-  }, []);
+    void queryClient.invalidateQueries({ queryKey: queryKeys.runs, exact: true });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.waitingPlans, exact: true });
+  }, [queryClient]);
 
   /**
    * Reads the runner's state. On the check-up's own addresses the runner's phase wins: when the
@@ -238,7 +258,7 @@ export default function App() {
     if (asked !== epoch.current) return;
     setMissedPoll(!next);
     if (!next) return;
-    setStatus(next);
+    queryClient.setQueryData(queryKeys.status, next);
     const wasPopped = popped.current;
     popped.current = false;
     const target = addressForPhase(next.phase, window.location.pathname, wasPopped);
@@ -252,20 +272,19 @@ export default function App() {
     return () => window.removeEventListener(SESSION_CHANGED_EVENT, onSessionChange);
   }, [reconcile]);
 
-  const loadAi = useCallback(() => {
-    setStartError(null);
-    getAiSetup()
-      .then(setAi)
-      .catch(() => setStartError('Release check-up didn’t answer about its AI setup. Try again.'));
-  }, []);
-
-  // Once the runner answers: the AI setup, where any check-up is, and the recent check-ups.
+  // An AI setup that failed to load says so on the new check-up screen; Retry asks again.
   useEffect(() => {
-    if (!reachable) return;
-    loadAi();
-    void reconcile();
-    refreshRecent();
-  }, [reachable, loadAi, reconcile, refreshRecent]);
+    if (aiQuery.isError) setStartError('Release check-up didn’t answer about its AI setup. Try again.');
+  }, [aiQuery.errorUpdatedAt, aiQuery.isError]);
+  const retryAi = () => {
+    setStartError(null);
+    void aiQuery.refetch();
+  };
+
+  // Once the runner answers: where any check-up is (the AI setup and recent check-ups load themselves).
+  useEffect(() => {
+    if (reachable) void reconcile();
+  }, [reachable, reconcile]);
 
   const inProgress = !!status?.phase && IN_PROGRESS.has(status.phase);
 
@@ -309,21 +328,19 @@ export default function App() {
   );
 
   // The plan waiting for review (or being tested), fetched whenever the runner has one this page doesn't.
-  useEffect(() => {
-    if (status?.phase !== 'awaiting-review' && status?.phase !== 'testing') return;
-    if (plan && plan.runId === status.runId) return;
-    let cancelled = false;
-    getPlan()
-      .then((p) => {
-        if (cancelled) return;
-        setPlanError(false);
-        setPlan(p);
-      })
-      .catch(() => !cancelled && setPlanError(true));
-    return () => {
-      cancelled = true;
-    };
-  }, [status?.phase, status?.runId, plan, planTry]);
+  const heldPlan = queryClient.getQueryData<ReviewPlan | null>(queryKeys.plan);
+  const planQuery = useQuery({
+    queryKey: queryKeys.plan,
+    queryFn: getPlan,
+    enabled:
+      reachable &&
+      (status?.phase === 'awaiting-review' || status?.phase === 'testing') &&
+      !(heldPlan && heldPlan.runId === status.runId),
+  });
+  const plan = planQuery.data ?? null;
+  // The plan couldn't be fetched: Retry asks again.
+  const planError = planQuery.isError && !planQuery.isFetching;
+  const setPlan = (next: ReviewPlan | null) => queryClient.setQueryData<ReviewPlan | null>(queryKeys.plan, next);
 
   // A message from starting belongs to the screen it was started from.
   useEffect(() => setStartError(null), [pathname]);
@@ -347,12 +364,7 @@ export default function App() {
             break;
           case 'load-plan':
             if (effect.after === 'ready') {
-              getPlan()
-                .then((p) => {
-                  setPlanError(false);
-                  setPlan(p);
-                })
-                .catch(() => setPlanError(true));
+              void queryClient.fetchQuery({ queryKey: queryKeys.plan, queryFn: getPlan, staleTime: 0 }).catch(() => {});
             } else if (effect.after === 'update') {
               getPlan()
                 .then(setPlan)
@@ -388,7 +400,7 @@ export default function App() {
         }
       }
     },
-    [reconcile, refreshRecent]
+    [reconcile, refreshRecent, queryClient]
   );
 
   const onEvent = useCallback(
@@ -409,11 +421,11 @@ export default function App() {
 
   /** Clears everything of the check-up before, for a new one. */
   const resetRun = () => {
+    void queryClient.cancelQueries({ queryKey: queryKeys.plan });
     setPlan(null);
     setPlanNotice(null);
     setPlanUpdate({ running: false });
     setApproveError(null);
-    setPlanError(false);
     setStopError(null);
     setScan(null);
     planningStartedAt.current = null;
@@ -754,13 +766,13 @@ export default function App() {
           ) : (
             <NewCheckupScreen
               ai={ai}
-              onKeySaved={(model) => setAi({ configured: true, model })}
+              onKeySaved={(model) => setAi((a) => ({ ...a, configured: true, model }))}
               form={form}
               onFormChange={setForm}
               onStart={startFromForm}
               starting={starting}
               startError={startError}
-              onRetryAi={loadAi}
+              onRetryAi={retryAi}
               inProgress={inProgress ? status : null}
               recent={recent}
               waitingPlans={waitingPlans}
@@ -804,14 +816,7 @@ export default function App() {
               <Notice
                 title="The plan couldn’t be opened"
                 actions={
-                  <button
-                    type="button"
-                    className="btn-primary"
-                    onClick={() => {
-                      setPlanError(false);
-                      setPlanTry((n) => n + 1);
-                    }}
-                  >
+                  <button type="button" className="btn-primary" onClick={() => void planQuery.refetch()}>
                     Retry
                   </button>
                 }
@@ -874,7 +879,7 @@ export default function App() {
         body = <BenchmarkScreen initialTargetUrl={status?.targetUrl || undefined} />;
         break;
       case 'settings':
-        body = <SettingsScreen onKeySaved={(model) => setAi({ configured: true, model })} />;
+        body = <SettingsScreen onKeySaved={(model) => setAi((a) => ({ ...a, configured: true, model }))} />;
         break;
       case 'audit-new':
         body = <AuditStartScreen />;
