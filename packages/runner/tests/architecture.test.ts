@@ -35,7 +35,6 @@ const CANONICAL: Record<string, string> = {
   parseCsp: 'packages/checkers/src/security.ts',
   LAB_CHROMIUM_ARGS: 'packages/core/src/audit/lab-browser.ts',
   MAX_CONTEXT_DOCUMENTS: 'packages/runner/src/run-inputs.ts',
-  parseDailyLimit: 'packages/runner/src/helpers/helper-access.ts',
   jsonInit: 'packages/wizard/src/screens/audit/audit-call.ts',
   Fetch: 'packages/wizard/src/screens/audit/audit-call.ts',
   sleep: 'packages/core/src/timing.ts',
@@ -52,6 +51,12 @@ const CANONICAL: Record<string, string> = {
   sendJson: 'packages/runner/src/routes/body.ts',
   refuseBadBody: 'packages/runner/src/routes/body.ts',
   refuseStoreFailure: 'packages/runner/src/routes/audit-common.ts',
+  envInt: 'packages/core/src/env.ts',
+  wwwTwin: 'packages/core/src/same-site.ts',
+  withoutWww: 'packages/core/src/same-site.ts',
+  NOT_RESPONDING: 'packages/wizard/src/lib/not-responding.ts',
+  queryKeys: 'packages/wizard/src/lib/query-keys.ts',
+  AuditCallResult: 'packages/wizard/src/screens/audit/audit-call.ts',
 };
 
 /** Names merged into a canonical helper. They must not be defined again. */
@@ -67,6 +72,10 @@ const RETIRED = [
   'SERIOUS',
   'SEVERITY_RANK',
   'sendStoreError',
+  'NOT_ANSWERING',
+  'positiveWhole',
+  'parseDailyLimit',
+  'submitAuditStart',
 ];
 
 function sourceFiles(dir: string): string[] {

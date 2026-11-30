@@ -7,7 +7,7 @@ import type { OverlapFlag, PageContent, RewriteState } from '@qa/types/src/brows
 import {
   AI_UNAVAILABLE,
   NO_AI_KEY,
-  NOT_ANSWERING,
+  NOT_RESPONDING,
   acceptNewCopy,
   approveRewrite,
   listRewrites,
@@ -215,11 +215,11 @@ describe('refusals', () => {
     });
   });
 
-  it('says the tool is not answering when the request fails', async () => {
+  it('says Release check-up isn’t responding when the request fails', async () => {
     const fake = fakeFetch(new Error('offline'));
     expect(await approveRewrite(AUDIT_ID, { urlPath: '/about', sectionId: 's1' }, fake.impl)).toEqual({
       ok: false,
-      message: NOT_ANSWERING,
+      message: NOT_RESPONDING,
     });
   });
 });

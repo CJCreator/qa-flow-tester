@@ -1,3 +1,4 @@
+import { inQuery } from './helpers/query';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -77,7 +78,7 @@ describe('T-108: scanBlockedHint and Start button blocking', () => {
     };
 
     const html = renderToStaticMarkup(
-      createElement(NewCheckupScreen, {
+      createElement(inQuery(NewCheckupScreen), {
         ai: null,
         onKeySaved: () => {},
         form,
@@ -106,7 +107,7 @@ describe('T-108: scanBlockedHint and Start button blocking', () => {
     };
 
     const html = renderToStaticMarkup(
-      createElement(NewCheckupScreen, {
+      createElement(inQuery(NewCheckupScreen), {
         ai: null,
         onKeySaved: () => {},
         form,
@@ -185,7 +186,7 @@ describe('T-108: rolesOf includes and omits selectors correctly', () => {
 describe('T-108: keyboard accessibility of file inputs', () => {
   it('file inputs in NewCheckupScreen use sr-only and not display:none or hidden', () => {
     const html = renderToStaticMarkup(
-      createElement(NewCheckupScreen, {
+      createElement(inQuery(NewCheckupScreen), {
         ai: null,
         onKeySaved: () => {},
         form: EMPTY_FORM,

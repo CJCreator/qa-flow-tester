@@ -7,15 +7,13 @@ import {
   type AuditErrorCode,
   type AuditGetReply,
 } from '@qa/types/src/browser.js';
-import { isAuditErrorCode, NOT_ANSWERING, type Fetch } from '../audit-call';
+import { callAudit, type AuditCallResult, type Fetch } from '../audit-call';
 
 /**
  * The analysis screen's calls to the runner: one Website Audit version (`AUDIT_API.get`) and the Page
  * Content of one page (`AUDIT_API.content`). Nothing here throws: every refusal or failure comes back as
- * `{ ok: false, error, code }`, where `error` is a plain sentence safe to show as-is.
+ * `{ ok: false, message, code }`, where `message` is a plain sentence safe to show as-is.
  */
-
-export type AuditCallResult<T> = { ok: true; reply: T } | { ok: false; error: string; code?: AuditErrorCode };
 
 const TIMEOUT_MS = 15000;
 const UNREADABLE = 'The tool sent an answer that could not be read. Try again.';
@@ -54,34 +52,21 @@ export function pageContentUrl(auditId: string, urlPath: string, version?: numbe
   ]);
 }
 
-async function call<T>(
+function call<T>(
   url: string,
   method: string,
   isReply: (body: unknown) => body is T,
   fetchImpl: Fetch
 ): Promise<AuditCallResult<T>> {
-  let res: Response;
-  try {
-    res = await fetchImpl(url, { method, signal: AbortSignal.timeout(TIMEOUT_MS) });
-  } catch {
-    return { ok: false, error: NOT_ANSWERING };
-  }
-  let body: unknown;
-  try {
-    body = await res.json();
-  } catch {
-    body = undefined;
-  }
-  if (res.ok) {
-    return isReply(body) ? { ok: true, reply: body } : { ok: false, error: UNREADABLE };
-  }
-  const refusal = body !== null && typeof body === 'object' ? (body as Record<string, unknown>) : {};
-  const code = isAuditErrorCode(refusal.code) ? refusal.code : undefined;
-  const message =
-    typeof refusal.error === 'string' && refusal.error.trim() !== ''
-      ? refusal.error.trim()
-      : (code && REFUSALS[code]) || 'The Website Audit could not be opened. Try again.';
-  return code ? { ok: false, error: message, code } : { ok: false, error: message };
+  return callAudit(
+    url,
+    { method, signal: AbortSignal.timeout(TIMEOUT_MS) },
+    fetchImpl,
+    'The Website Audit could not be opened. Try again.',
+    (body) => (isReply(body) ? body : null),
+    REFUSALS,
+    { runnerError: 'first', unreadable: UNREADABLE }
+  );
 }
 
 function isGetReply(body: unknown): body is AuditGetReply {
@@ -100,7 +85,7 @@ export async function getAuditResult(
   version?: number,
   fetchImpl: Fetch = fetch
 ): Promise<AuditCallResult<AuditGetReply>> {
-  if (!AUDIT_ID_PATTERN.test(auditId)) return { ok: false, error: BAD_ID, code: 'ERR_AUDIT_NOT_FOUND' };
+  if (!AUDIT_ID_PATTERN.test(auditId)) return { ok: false, message: BAD_ID, code: 'ERR_AUDIT_NOT_FOUND' };
   return call(auditResultUrl(auditId, version), AUDIT_API.get.method, isGetReply, fetchImpl);
 }
 
@@ -111,7 +96,7 @@ export async function getPageContent(
   version?: number,
   fetchImpl: Fetch = fetch
 ): Promise<AuditCallResult<AuditContentReply>> {
-  if (!AUDIT_ID_PATTERN.test(auditId)) return { ok: false, error: BAD_ID, code: 'ERR_AUDIT_NOT_FOUND' };
+  if (!AUDIT_ID_PATTERN.test(auditId)) return { ok: false, message: BAD_ID, code: 'ERR_AUDIT_NOT_FOUND' };
   return call(pageContentUrl(auditId, urlPath, version), AUDIT_API.content.method, isContentReply, fetchImpl);
 }
 

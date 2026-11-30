@@ -1,15 +1,15 @@
 import {
   AUDIT_API,
+  isRecord,
   auditPath,
   type AuditErrorCode,
-  type AuditErrorReply,
   type AuditProgressEvent,
   type AuditStartBody,
   type AuditStartErrors,
   type AuditStartReply,
 } from '@qa/types/src/browser.js';
-import { isAuditErrorCode, NOT_ANSWERING, type Fetch } from '../audit-call';
-import { checkAuditStartForm, type AuditStartForm } from './audit-start-form';
+import { callAudit, isAuditErrorCode, jsonInit, type AuditCallResult, type Fetch } from '../audit-call';
+import { NOT_RESPONDING } from '../../../lib/not-responding';
 
 /**
  * The Website Audit start screen's calls to the runner: `POST /api/audits` and the progress stream on
@@ -51,23 +51,6 @@ export function auditErrorText(
   return fallback;
 }
 
-export type AuditStartOutcome =
-  | { kind: 'started'; reply: AuditStartReply }
-  /** Refused before any request: the form's own check. */
-  | { kind: 'invalid'; errors: AuditStartErrors }
-  /** Refused by the runner, or the runner did not answer. */
-  | {
-      kind: 'refused';
-      message: string;
-      code?: AuditErrorCode;
-      errors?: AuditStartErrors;
-      running?: RunningInfo;
-    };
-
-function asErrorReply(body: unknown): Partial<AuditErrorReply> {
-  return body !== null && typeof body === 'object' ? (body as Partial<AuditErrorReply>) : {};
-}
-
 function asFieldErrors(fields: unknown): AuditStartErrors | undefined {
   if (fields === null || typeof fields !== 'object' || Array.isArray(fields)) return undefined;
   const errors: AuditStartErrors = {};
@@ -77,71 +60,51 @@ function asFieldErrors(fields: unknown): AuditStartErrors | undefined {
   return Object.keys(errors).length > 0 ? errors : undefined;
 }
 
-/** `POST /api/audits` with a body that already passed the form check. */
-export async function startAudit(body: AuditStartBody, fetchImpl: Fetch = fetch): Promise<AuditStartOutcome> {
-  let res: Response;
-  try {
-    res = await fetchImpl(AUDIT_API.start.path, {
-      method: AUDIT_API.start.method,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-  } catch {
-    return { kind: 'refused', message: NOT_ANSWERING };
-  }
-  let reply: unknown;
-  try {
-    reply = await res.json();
-  } catch {
-    reply = undefined;
-  }
-  if (res.ok) {
-    const started = reply as Partial<AuditStartReply> | undefined;
-    if (
-      started &&
-      typeof started.auditId === 'string' &&
-      started.auditId !== '' &&
-      typeof started.version === 'number'
-    ) {
-      return { kind: 'started', reply: { auditId: started.auditId, version: started.version } };
-    }
-    return { kind: 'refused', message: NOT_ANSWERING };
-  }
-  const refusal = asErrorReply(reply);
-  const code = isAuditErrorCode(refusal.code) ? refusal.code : undefined;
-  const running = refusal.running;
-  return {
-    kind: 'refused',
-    message: auditErrorText(code, refusal.error, undefined, running),
-    code,
-    errors: code === 'ERR_INVALID_AUDIT' ? asFieldErrors(refusal.fields) : undefined,
-    running,
-  };
-}
-
 /** Shown when the runner answered but stopped nothing. */
 export const STOP_DID_NOTHING = 'The Website Audit could not be stopped from here. It will finish on its own.';
 
 /** Stops this Website Audit by calling `POST /api/audits/:id/stop`. `ok` is true only when a stop was asked for. */
-export async function stopAudit(auditId: string, fetchImpl: Fetch = fetch): Promise<{ ok: boolean; message?: string }> {
-  try {
-    const res = await fetchImpl(`/api/audits/${encodeURIComponent(auditId)}/stop`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-    });
-    if (!res.ok) return { ok: false, message: STOP_DID_NOTHING };
-    const body = (await res.json().catch(() => null)) as { stopped?: unknown } | null;
-    return body?.stopped === true ? { ok: true } : { ok: false, message: STOP_DID_NOTHING };
-  } catch {
-    return { ok: false, message: NOT_ANSWERING };
-  }
+export function stopAudit(auditId: string, fetchImpl: Fetch = fetch): Promise<AuditCallResult<true>> {
+  return callAudit(
+    `/api/audits/${encodeURIComponent(auditId)}/stop`,
+    { method: 'POST', headers: { 'Content-Type': 'application/json' } },
+    fetchImpl,
+    STOP_DID_NOTHING,
+    (body) => (isRecord(body) && body.stopped === true ? true : null),
+    {},
+    { runnerError: false }
+  );
 }
 
-/** Checks the form, then starts the Website Audit. A form that fails the check sends nothing (REQ-001 AC-3). */
-export async function submitAuditStart(form: AuditStartForm, fetchImpl: Fetch = fetch): Promise<AuditStartOutcome> {
-  const check = checkAuditStartForm(form);
-  if (!check.ok) return { kind: 'invalid', errors: check.errors };
-  return startAudit(check.body, fetchImpl);
+/** What starting a Website Audit gives back; a refusal can name fields and the run that is in the way. */
+export type AuditStartResult = AuditCallResult<AuditStartReply, { errors: AuditStartErrors; running: RunningInfo }>;
+
+/** `POST /api/audits` with a body that already passed the form check. */
+export function startAudit(body: AuditStartBody, fetchImpl: Fetch = fetch): Promise<AuditStartResult> {
+  return callAudit<AuditStartReply, { errors: AuditStartErrors; running: RunningInfo }>(
+    AUDIT_API.start.path,
+    jsonInit(AUDIT_API.start.method, body),
+    fetchImpl,
+    'The Website Audit could not start. Try again.',
+    (reply) =>
+      isRecord(reply) && typeof reply.auditId === 'string' && reply.auditId !== '' && typeof reply.version === 'number'
+        ? { auditId: reply.auditId, version: reply.version }
+        : null,
+    {},
+    {
+      unreadable: NOT_RESPONDING,
+      onRefusal: ({ code, body }) => {
+        const running = body.running as RunningInfo | undefined;
+        return {
+          ok: false,
+          message: auditErrorText(code, body.error, undefined, running),
+          code,
+          errors: code === 'ERR_INVALID_AUDIT' ? asFieldErrors(body.fields) : undefined,
+          running,
+        };
+      },
+    }
+  );
 }
 
 /** The stream's events, checked before use: anything else on the stream is ignored. */

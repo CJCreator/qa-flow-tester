@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { DisabledReason, WorkingLine, reasonId, workingId } from '../components/DisabledReason';
 import {
   addSchedule,
@@ -25,8 +26,6 @@ import {
   type AiSetup,
   type CheckupSchedule,
   type FreeModel,
-  type GeminiModelList,
-  type RememberedSite,
   type ScreenSize,
 } from '../api';
 import type { ReleaseGateCriteria } from '@qa/types';
@@ -37,6 +36,7 @@ import { KeyField } from '../components/KeyField';
 import { ErrorMessage, Notice, Spinner } from '../components/text';
 import { Badge, Disclosure, EmptyState, LoadError, Page, PageHeader, Section } from '../components/ui';
 import { formatWhen, scrollBehavior } from '../lib/format';
+import { queryKeys } from '../lib/query-keys';
 import { keySourceText } from '../lib/key-source';
 import { Link, PATHS } from '../lib/router';
 import { PRESET_META, presetOf, type GatePreset } from '../lib/release-rule';
@@ -120,21 +120,18 @@ function Skeleton({ rows, rowClass = 'h-11', label }: { rows: number; rowClass?:
  */
 export function SettingsScreen({ onKeySaved }: { onKeySaved: (model: string) => void }) {
   useDocumentTitle('Settings');
-  const [setup, setSetup] = useState<AiSetup | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const setupQuery = useQuery({ queryKey: queryKeys.aiSetup, queryFn: getAiSetup });
+  const setup = setupQuery.data ?? null;
+  const error = setupQuery.error
+    ? setupQuery.error instanceof RunnerError
+      ? setupQuery.error.message
+      : 'The settings couldn’t be read.'
+    : null;
   const [replacing, setReplacing] = useState(false);
   const [keySaved, setKeySaved] = useState<Result>(null);
   const [keyNote, setKeyNote] = useState<string | null>(null);
 
-  const load = useCallback(() => {
-    getAiSetup()
-      .then((s) => {
-        setSetup(s);
-        setError(null);
-      })
-      .catch((err) => setError(err instanceof RunnerError ? err.message : 'The settings couldn’t be read.'));
-  }, []);
-  useEffect(load, [load]);
+  const load = () => void setupQuery.refetch();
 
   const provider = setup?.provider ?? 'openrouter';
   const [choosing, setChoosing] = useState<AiProviderId | null>(null);
@@ -279,7 +276,9 @@ export function SettingsScreen({ onKeySaved }: { onKeySaved: (model: string) => 
                   </div>
                 )}
 
-                {!choosing && setup.configured && (
+                {/* The choice seeds its drafts once, so it waits for this screen's own read: the shared cache may
+                    hold the short setup written just after a key was saved elsewhere. */}
+                {!choosing && setup.configured && setupQuery.isFetchedAfterMount && (
                   <ModelChoice key={setup.provider ?? 'openrouter'} setup={setup} onSaved={load} />
                 )}
                 {!choosing && setup.configured && provider === 'openrouter' && <Usage />}
@@ -452,11 +451,33 @@ function PaidKey({
 /** The model the plan is written with (and the one that looks at screens), and a test that it answers. */
 function ModelChoice({ setup, onSaved }: { setup: AiSetup; onSaved: () => void }) {
   const openRouter = (setup.provider ?? 'openrouter') === 'openrouter';
-  const [models, setModels] = useState<FreeModel[] | null>(null);
-  const [listError, setListError] = useState<string | null>(null);
+  const modelsQuery = useQuery({
+    queryKey: queryKeys.freeModels,
+    queryFn: listFreeModels,
+    enabled: openRouter && setup.configured,
+  });
+  const models = modelsQuery.data ?? null;
+  const loadModels = () => void modelsQuery.refetch();
+  const listError =
+    modelsQuery.isError && !modelsQuery.isFetching
+      ? modelsQuery.error instanceof RunnerError
+        ? modelsQuery.error.message
+        : 'The model list couldn’t be read.'
+      : null;
   const gemini = setup.provider === 'gemini';
-  const [geminiList, setGeminiList] = useState<GeminiModelList | null>(null);
-  const [geminiError, setGeminiError] = useState<string | null>(null);
+  const geminiQuery = useQuery({
+    queryKey: queryKeys.geminiModels,
+    queryFn: getGeminiModels,
+    enabled: gemini && setup.configured,
+  });
+  const geminiList = geminiQuery.data ?? null;
+  const loadGemini = () => void geminiQuery.refetch();
+  const geminiError =
+    geminiQuery.isError && !geminiQuery.isFetching
+      ? geminiQuery.error instanceof RunnerError
+        ? geminiQuery.error.message
+        : 'The Gemini models couldn’t be listed.'
+      : null;
   const [modelNote, setModelNote] = useState<string | null>(null);
   const [text, setText] = useState<string>(setup.chosenBy === 'person' ? (setup.model ?? '') : '');
   const [vision, setVision] = useState<string>(setup.chosenBy === 'person' ? (setup.visionModel ?? '') : '');
@@ -467,30 +488,6 @@ function ModelChoice({ setup, onSaved }: { setup: AiSetup; onSaved: () => void }
     result?: { ok: boolean; ms: number; reason?: string; model?: string };
     error?: string;
   }>({ running: false });
-
-  const loadModels = useCallback(() => {
-    setListError(null);
-    listFreeModels()
-      .then(setModels)
-      .catch((err) => setListError(err instanceof RunnerError ? err.message : 'The model list couldn’t be read.'));
-  }, []);
-  useEffect(() => {
-    if (!openRouter || !setup.configured) return;
-    loadModels();
-  }, [openRouter, setup.configured, loadModels]);
-
-  const loadGemini = useCallback(() => {
-    setGeminiError(null);
-    getGeminiModels()
-      .then(setGeminiList)
-      .catch((err) =>
-        setGeminiError(err instanceof RunnerError ? err.message : 'The Gemini models couldn’t be listed.')
-      );
-  }, []);
-  useEffect(() => {
-    if (!gemini || !setup.configured) return;
-    loadGemini();
-  }, [gemini, setup.configured, loadGemini]);
 
   const save = async () => {
     setSaving(true);
@@ -637,14 +634,8 @@ function ModelChoice({ setup, onSaved }: { setup: AiSetup; onSaved: () => void }
 
 /** Today's free requests: read after the rest of Settings, since it asks OpenRouter. */
 function Usage() {
-  const [usage, setUsage] = useState<{ requestsLeft: number | null; requestsLimit: number | null } | null | 'failed'>(
-    null
-  );
-  useEffect(() => {
-    getAiUsage()
-      .then(setUsage)
-      .catch(() => setUsage('failed'));
-  }, []);
+  const usageQuery = useQuery({ queryKey: queryKeys.aiUsage, queryFn: getAiUsage });
+  const usage = usageQuery.isError ? 'failed' : (usageQuery.data ?? null);
   return (
     <dl className="mt-6 grid gap-x-4 gap-y-2 border-t border-rule pt-5 sm:grid-cols-[12rem_1fr]">
       <dt className="text-ink-soft">Free requests left today</dt>
@@ -885,9 +876,18 @@ function ReleaseGates() {
 
 /** Check-ups that start on their own and save a report. */
 function CheckupSchedules() {
-  const [schedules, setSchedules] = useState<CheckupSchedule[] | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const schedulesQuery = useQuery({ queryKey: queryKeys.schedules, queryFn: listSchedules });
+  const schedules = schedulesQuery.data ?? null;
+  const loading = schedulesQuery.isFetching;
+  const scheduleError = schedulesQuery.error;
+  const ownerOnly = scheduleError instanceof RunnerError && scheduleError.code === 'ERR_FORBIDDEN';
+  const loadError =
+    !scheduleError || ownerOnly
+      ? null
+      : scheduleError instanceof RunnerError
+        ? scheduleError.message
+        : 'The scheduled check-ups couldn’t be read.';
+  const loadSchedules = () => schedulesQuery.refetch();
   const [actionError, setActionError] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
   const { confirm, dialog } = useConfirm();
@@ -900,30 +900,6 @@ function CheckupSchedules() {
   const [preset, setPreset] = useState<'full' | 'quick'>('full');
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [ownerOnly, setOwnerOnly] = useState(false);
-
-  const loadSchedules = useCallback(async () => {
-    setLoading(true);
-    try {
-      const items = await listSchedules();
-      setSchedules(items);
-      setLoadError(null);
-      setOwnerOnly(false);
-    } catch (err) {
-      if (err instanceof RunnerError && err.code === 'ERR_FORBIDDEN') {
-        setOwnerOnly(true);
-        setShowAddForm(false);
-        return;
-      }
-      setLoadError(err instanceof RunnerError ? err.message : 'The scheduled check-ups couldn’t be read.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadSchedules();
-  }, [loadSchedules]);
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1000,7 +976,7 @@ function CheckupSchedules() {
       {loadError && <LoadError title={loadError} onRetry={() => void loadSchedules()} />}
       {actionError && <ErrorMessage>{actionError}</ErrorMessage>}
 
-      {showAddForm && (
+      {showAddForm && !ownerOnly && (
         <form
           onSubmit={(e) => {
             void handleAdd(e).catch((err: unknown) => console.error(err));
@@ -1123,7 +1099,7 @@ function CheckupSchedules() {
         <Skeleton rows={1} rowClass="h-16" label="Reading the scheduled check-ups…" />
       )}
 
-      {schedules && schedules.length === 0 && !showAddForm && (
+      {schedules && schedules.length === 0 && !(showAddForm && !ownerOnly) && (
         <p className="py-2 text-ink-soft">
           No scheduled check-ups yet. Choose “Add a schedule” to have a site checked on its own.
         </p>
@@ -1356,17 +1332,17 @@ function AddSignIn({ host, onSaved }: { host: string; onSaved: () => void }) {
 
 /** What's remembered per site: whether search is checked, and saved sign-ins, each of which can be forgotten. */
 function Sites() {
-  const [sites, setSites] = useState<RememberedSite[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const sitesQuery = useQuery({ queryKey: queryKeys.sites, queryFn: listSites });
+  const sites = sitesQuery.data ?? null;
+  const error =
+    sitesQuery.isError && !sitesQuery.isFetching
+      ? sitesQuery.error instanceof RunnerError
+        ? sitesQuery.error.message
+        : 'The sites couldn’t be read.'
+      : null;
   const [notice, setNotice] = useState<Result>(null);
   const { confirm, dialog } = useConfirm();
-  const load = useCallback(() => {
-    setError(null);
-    listSites()
-      .then(setSites)
-      .catch((err) => setError(err instanceof RunnerError ? err.message : 'The sites couldn’t be read.'));
-  }, []);
-  useEffect(load, [load]);
+  const load = () => void sitesQuery.refetch();
   const [tested, setTested] = useState<Record<string, { ok: boolean; text: string }>>({});
   const test = async (host: string, role: string) => {
     const key = host + '|' + role;

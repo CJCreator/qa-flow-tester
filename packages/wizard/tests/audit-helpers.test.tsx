@@ -194,7 +194,7 @@ describe('Helper API calls', () => {
       throw new TypeError('fetch failed');
     };
     const unreachable = await listHelpers(AUDIT_ID, down);
-    expect(unreachable).toEqual({ ok: false, message: expect.stringMatching(/not answering/) });
+    expect(unreachable).toEqual({ ok: false, message: expect.stringMatching(/isn’t responding/) });
   });
 
   it('shows the runner text for a refusal code the screen has no sentence for, and sends same-origin credentials', async () => {

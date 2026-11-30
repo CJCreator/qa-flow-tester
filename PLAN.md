@@ -85,15 +85,32 @@ wrapper would be a shallow layer).
   log (`failureText` in `runner/src/session/checkup-run.ts`).
 - `CLAUDE.md` and `AGENTS.md` point at this file for open work.
 
-## Round 6: owner's decisions of 2026-11-28 (running)
+## Round 6: owner's decisions of 2026-11-28
 
-- [ ] Split `runner/src/server.ts` (about 4,500 lines) into route and session modules.
-- [ ] Move the wizard's data loading (`api.ts` and its callers) to TanStack Query.
-- [ ] Same-site rule counts the port everywhere (the audit crawl compares hostname only today).
-- [ ] One env number parser (`envInt`) for every whole-number setting.
-- [ ] One "server not responding" message in the wizard.
-- [ ] Benchmark screen dates in day-month-year (`formatWhen`, `en-GB`).
-- [ ] The audit-screen API helpers return one result shape.
+- [x] `runner/src/server.ts` split from 4,492 to about 1,380 lines: route modules (`routes/runs`, `run-control`,
+      `sites`, `prechecks`, `ai-keys`, `baselines`, `benchmarks`) and owners of shared state (`access-gate`,
+      `beta-gate`, `run-starts`, `run-stream`, `ai-settings`, `run-ai`, `report-review`, `site-settings`).
+      `RunnerServer` is the composition root. Three reviewers compared every part of the old file: same
+      behaviour. Unused `pumpQueue` and `isAuditOwnerEmail` server methods removed.
+- [x] Review fixes: Settings waits for its own read before showing the AI model choice (the shared cache can
+      hold a short setup just after a key was saved); Report and Visibility keep a shown report when a
+      background refresh fails.
+- [x] Wizard data loading on TanStack Query 5.62.0 (`lib/query-client.ts`, `lib/query-keys.ts`): recent runs,
+      waiting plans, AI setup, the plan, reports, past check-ups, benchmarks, settings reads. The runner status is
+      a cache entry written by the poll and the live stream. Kept: the poll-with-backoff plus stream pair (its
+      stale-read guard would be lost in `refetchInterval`), writes as plain calls (each is tied to local notices
+      and dialogs), editable drafts as local state.
+- [x] Same-site rule counts the port everywhere (`isSameSite`, `wwwTwin`, `withoutWww` in `core/src/same-site.ts`).
+      The audit crawl no longer treats another port on the same hostname as the audited site.
+      `competitors/discover.ts` compares brands by bare hostname on purpose and stays.
+- [x] One env number parser, `envInt` (`core/src/env.ts`): a plain whole number in range, else the default.
+      The CI check-up keeps refusing bad `QA_MAX_PAGES`/`QA_CONCURRENCY`/`QA_DELAY_MS` (T-356). Also fixed:
+      `QA_CRAWL_MAX_MINUTES=abc` turned the audit's crawl cap off.
+- [x] One "not responding" sentence (`wizard/src/lib/not-responding.ts`).
+- [x] Benchmark screen dates in day-month-year (`formatWhen`).
+- [x] One result shape for the audit-screen API helpers (`AuditCallResult` in `screens/audit/audit-call.ts`).
+      Known gap: the "invalid form sends no request" guard now lives in the screen, and the wizard has no DOM
+      test setup to drive it; the form check itself is tested.
 - Kept on purpose: one shared browser policy slot; email hashes stay separate.
 
 ## Left as is, on purpose

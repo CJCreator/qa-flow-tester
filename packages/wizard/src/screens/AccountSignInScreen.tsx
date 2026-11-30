@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { WorkingLine, workingId } from '../components/DisabledReason';
 import { ErrorMessage, Spinner } from '../components/text';
 import { Page, PageHeader } from '../components/ui';
+import { queryKeys } from '../lib/query-keys';
 import { useDocumentTitle } from '../lib/title';
 import { signInWithGoogle, type GoogleSignInResult } from './audit/saved/firebase-sign-in';
 import { buildTimeFirebaseConfig, helperSignIn } from './audit/saved/HelperSignInScreen';
@@ -30,24 +32,16 @@ export function AccountSignInScreen({
   signIn = signInWithGoogle,
   fallbackConfig,
 }: AccountSignInScreenProps) {
-  const [config, setConfig] = useState<FirebaseWebConfig | null | 'loading'>('loading');
+  const statusQuery = useQuery({ queryKey: queryKeys.helperStatus, queryFn: () => loadHelperStatus(fetchImpl) });
+  const loaded = statusQuery.data;
+  const config: FirebaseWebConfig | null | 'loading' = !loaded
+    ? 'loading'
+    : loaded.ok && loaded.value.enabled
+      ? (loaded.value.firebase ?? (fallbackConfig === undefined ? buildTimeFirebaseConfig() : fallbackConfig))
+      : null;
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   useDocumentTitle('Sign in');
-
-  useEffect(() => {
-    let live = true;
-    void loadHelperStatus(fetchImpl).then((status) => {
-      if (!live) return;
-      const settings = status.ok
-        ? (status.value.firebase ?? (fallbackConfig === undefined ? buildTimeFirebaseConfig() : fallbackConfig))
-        : null;
-      setConfig(status.ok && status.value.enabled ? settings : null);
-    });
-    return () => {
-      live = false;
-    };
-  }, [fetchImpl, fallbackConfig]);
 
   const start = useCallback(async () => {
     if (config === null || config === 'loading') return;

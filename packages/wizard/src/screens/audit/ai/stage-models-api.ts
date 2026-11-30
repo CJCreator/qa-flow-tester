@@ -1,5 +1,5 @@
 import { isRecord, type AuditErrorCode } from '@qa/types/src/browser.js';
-import { isAuditErrorCode, NOT_ANSWERING, type Fetch } from '../audit-call';
+import { callAudit, type AuditCallResult, type Fetch } from '../audit-call';
 
 /**
  * The AI model per Website Audit task (REQ-039): the saved models, the defaults and the model each task calls
@@ -62,9 +62,7 @@ export const STAGE_TEXT: Readonly<Record<AuditAiStage, { label: string; hint: st
   },
 };
 
-export type ModelsOutcome =
-  | { ok: true; value: AuditAiModelsReply }
-  | { ok: false; message: string; code?: AuditErrorCode; errors?: AuditAiModelsErrors };
+type ModelsResult = AuditCallResult<AuditAiModelsReply, { errors: AuditAiModelsErrors }>;
 
 /** What the panel's fields hold, per task: a model id, or empty for the default. */
 export type ModelsDraft = Record<AuditAiStage, string>;
@@ -141,44 +139,36 @@ function fieldErrors(refusal: Record<string, unknown>): AuditAiModelsErrors | un
   return Object.keys(errors).length > 0 ? errors : undefined;
 }
 
-async function call(
+function call(
   route: { method: string; path: string },
   init: RequestInit,
   fetchImpl: Fetch,
   fallback: string
-): Promise<ModelsOutcome> {
-  let res: Response;
-  try {
-    res = await fetchImpl(route.path, { ...init, method: route.method });
-  } catch {
-    return { ok: false, message: NOT_ANSWERING };
-  }
-  let body: unknown;
-  try {
-    body = await res.json();
-  } catch {
-    body = undefined;
-  }
-  if (res.ok) {
-    const value = acceptReply(body);
-    return value === null ? { ok: false, message: fallback } : { ok: true, value };
-  }
-  const refusal = isRecord(body) ? body : {};
-  const code = isAuditErrorCode(refusal.code) ? refusal.code : undefined;
-  if (code && REFUSALS[code]) return { ok: false, message: REFUSALS[code]!, code };
-  const errors = res.status === 400 ? fieldErrors(refusal) : undefined;
-  if (errors) return { ok: false, message: FIX_FIELDS, code, errors };
-  const error = typeof refusal.error === 'string' && refusal.error.trim() !== '' ? refusal.error.trim() : fallback;
-  return { ok: false, message: error, code };
+): Promise<ModelsResult> {
+  return callAudit<AuditAiModelsReply, { errors: AuditAiModelsErrors }>(
+    route.path,
+    { ...init, method: route.method },
+    fetchImpl,
+    fallback,
+    acceptReply,
+    REFUSALS,
+    {
+      // A 400 that names fields keeps one message per field, unless the screen has its own sentence for the code.
+      onRefusal: ({ status, code, body }) => {
+        const errors = status === 400 && !(code && REFUSALS[code]) ? fieldErrors(body) : undefined;
+        return errors ? { ok: false, message: FIX_FIELDS, code, errors } : null;
+      },
+    }
+  );
 }
 
 /** `GET /api/audit-ai/models`: the saved models, the defaults and the model each task calls. */
-export function loadModels(fetchImpl: Fetch = fetch): Promise<ModelsOutcome> {
+export function loadModels(fetchImpl: Fetch = fetch): Promise<ModelsResult> {
   return call(AUDIT_AI_MODELS_ROUTE.get, {}, fetchImpl, 'The AI models could not be loaded. Try again.');
 }
 
 /** `PUT /api/audit-ai/models`: saves the tasks in `update` and returns the models now in effect. */
-export function saveModels(update: AuditAiModelsUpdate, fetchImpl: Fetch = fetch): Promise<ModelsOutcome> {
+export function saveModels(update: AuditAiModelsUpdate, fetchImpl: Fetch = fetch): Promise<ModelsResult> {
   return call(
     AUDIT_AI_MODELS_ROUTE.put,
     { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(update) },
@@ -199,7 +189,7 @@ export interface ModelsState {
  * The panel after a save. Saved: the new reply, its fields and no messages per field. Refused: the reply and
  * every typed field stay as they were, with the runner's message next to each field it names.
  */
-export function afterSave(state: ModelsState, outcome: ModelsOutcome): ModelsState {
+export function afterSave(state: ModelsState, outcome: ModelsResult): ModelsState {
   if (outcome.ok) {
     return {
       reply: outcome.value,

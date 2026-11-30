@@ -75,7 +75,7 @@ export function LivePageList({ pages, elapsedMs, onStop, stopped = false, auditI
         await onStop();
       } else if (auditId) {
         const outcome = await stopAudit(auditId);
-        if (!outcome.ok) setStopMessage(outcome.message ?? null);
+        if (!outcome.ok) setStopMessage(outcome.message);
       }
     } finally {
       setStopping(false);

@@ -204,7 +204,10 @@ describe('saved Website Audits list', () => {
     const bad = fakeFetch({ status: 200, body: { audits: 'nope' } });
     expect(await listAudits(bad.impl)).toMatchObject({ ok: false });
     const down = fakeFetch(new Error('offline'));
-    expect(await listAudits(down.impl)).toMatchObject({ ok: false, message: expect.stringContaining('not answering') });
+    expect(await listAudits(down.impl)).toMatchObject({
+      ok: false,
+      message: expect.stringContaining('isn’t responding'),
+    });
   });
 });
 

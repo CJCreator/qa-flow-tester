@@ -9,9 +9,9 @@ import {
   type RewriteBatchFailure,
   type RewriteState,
 } from '@qa/types/src/browser.js';
-import { isAuditErrorCode, jsonInit, NOT_ANSWERING, withQuery, type Fetch } from '../audit-call';
+import { callAudit, jsonInit, withQuery, type AuditCallResult, type Fetch, type Refusal } from '../audit-call';
 
-export { NOT_ANSWERING } from '../audit-call';
+export { NOT_RESPONDING } from '../../../lib/not-responding';
 
 /**
  * The Section rewrite's calls to the runner (REQ-030): the saved rewrites of a version
@@ -21,8 +21,7 @@ export { NOT_ANSWERING } from '../audit-call';
  * errors never reach the screen. New copy goes into the Audit Documents only, never onto the site.
  */
 
-export type RewriteOutcome<T> =
-  { ok: true; value: T } | { ok: false; message: string; code?: AuditErrorCode; overlaps?: OverlapFlag[] };
+type RewriteResult<T> = AuditCallResult<T, { overlaps: OverlapFlag[] }>;
 
 export const NO_AI_KEY = 'Add an AI key in Settings to write new copy.';
 export const NOT_APPROVED = 'Approve this Section for a rewrite first.';
@@ -65,51 +64,34 @@ function cleanRewrite(value: RewriteState): RewriteState {
 function acceptRewriteReply(body: unknown): RewriteState | null {
   return isRecord(body) && isRewriteState(body.rewrite) ? cleanRewrite(body.rewrite) : null;
 }
+/** The refusal's own sentence (`error`, or `message`), when it has one. */
+function refusalText(refusal: Refusal): string | undefined {
+  for (const key of ['error', 'message']) {
+    const value = refusal.body[key];
+    if (typeof value === 'string' && value.trim() !== '') return value.trim();
+  }
+  return undefined;
+}
 
-async function call<T>(
+function call<T>(
   url: string,
   init: RequestInit,
   fetchImpl: Fetch,
   fallback: string,
   accept: (body: unknown) => T | null
-): Promise<RewriteOutcome<T>> {
-  let res: Response;
-  try {
-    res = await fetchImpl(url, init);
-  } catch {
-    return { ok: false, message: NOT_ANSWERING };
-  }
-  let body: unknown;
-  try {
-    body = await res.json();
-  } catch {
-    body = undefined;
-  }
-  if (res.ok) {
-    const value = accept(body);
-    return value === null ? { ok: false, message: fallback } : { ok: true, value };
-  }
-  const refusal = isRecord(body) ? body : {};
-  const code = isAuditErrorCode(refusal.code) ? refusal.code : undefined;
-  if (code === 'ERR_OVERLAP') {
-    return {
-      ok: false,
-      message: refusalText(refusal) ?? OVERLAP_FALLBACK,
-      code,
-      overlaps: overlapsOf(refusal.overlaps),
-    };
-  }
-  if (code && REFUSALS[code]) return { ok: false, message: REFUSALS[code]!, code };
-  return { ok: false, message: refusalText(refusal) ?? fallback, code };
-}
-
-/** The refusal's own sentence (`error`, or `message`), when it has one. */
-function refusalText(refusal: Record<string, unknown>): string | undefined {
-  for (const key of ['error', 'message']) {
-    const value = refusal[key];
-    if (typeof value === 'string' && value.trim() !== '') return value.trim();
-  }
-  return undefined;
+): Promise<RewriteResult<T>> {
+  return callAudit<T, { overlaps: OverlapFlag[] }>(url, init, fetchImpl, fallback, accept, REFUSALS, {
+    runnerText: refusalText,
+    onRefusal: (refusal) =>
+      refusal.code === 'ERR_OVERLAP'
+        ? {
+            ok: false,
+            message: refusalText(refusal) ?? OVERLAP_FALLBACK,
+            code: refusal.code,
+            overlaps: overlapsOf(refusal.body.overlaps),
+          }
+        : null,
+  });
 }
 
 /** `GET /api/audits/:id/rewrite`: every saved rewrite of the version. */
@@ -117,7 +99,7 @@ export function listRewrites(
   auditId: string,
   version?: number,
   fetchImpl: Fetch = fetch
-): Promise<RewriteOutcome<RewriteState[]>> {
+): Promise<RewriteResult<RewriteState[]>> {
   return call(
     withQuery(auditPath(AUDIT_API.listRewrites.path, { id: auditId }), { version }),
     { method: AUDIT_API.listRewrites.method },
@@ -139,7 +121,7 @@ export function approveRewrite(
   auditId: string,
   target: RewriteTarget,
   fetchImpl: Fetch = fetch
-): Promise<RewriteOutcome<RewriteState>> {
+): Promise<RewriteResult<RewriteState>> {
   return call(
     auditPath(AUDIT_API.approveRewrite.path, { id: auditId }),
     jsonInit(AUDIT_API.approveRewrite.method, target),
@@ -158,7 +140,7 @@ export async function writeNewCopy(
   current: RewriteState | undefined,
   target: RewriteTarget & { language?: DocumentLanguage },
   fetchImpl: Fetch = fetch
-): Promise<RewriteOutcome<RewriteState>> {
+): Promise<RewriteResult<RewriteState>> {
   if (!current?.approvedAt) return { ok: false, message: NOT_APPROVED, code: 'ERR_NOT_APPROVED' };
   return call(
     auditPath(AUDIT_API.runRewrite.path, { id: auditId }),
@@ -174,7 +156,7 @@ export function acceptNewCopy(
   auditId: string,
   target: RewriteTarget & { text: string },
   fetchImpl: Fetch = fetch
-): Promise<RewriteOutcome<RewriteState>> {
+): Promise<RewriteResult<RewriteState>> {
   return call(
     auditPath(AUDIT_API.acceptRewrite.path, { id: auditId }),
     jsonInit(AUDIT_API.acceptRewrite.method, target),
@@ -206,7 +188,7 @@ export function approveSections(
   auditId: string,
   body: RewriteBatchBody,
   fetchImpl: Fetch = fetch
-): Promise<RewriteOutcome<RewriteBatch>> {
+): Promise<RewriteResult<RewriteBatch>> {
   return call(
     auditPath(AUDIT_API.approveRewrite.path, { id: auditId }),
     jsonInit(AUDIT_API.approveRewrite.method, body),
@@ -221,7 +203,7 @@ export function writeDrafts(
   auditId: string,
   body: RewriteBatchBody,
   fetchImpl: Fetch = fetch
-): Promise<RewriteOutcome<RewriteBatch>> {
+): Promise<RewriteResult<RewriteBatch>> {
   return call(
     auditPath(AUDIT_API.runRewrite.path, { id: auditId }),
     jsonInit(AUDIT_API.runRewrite.method, body),

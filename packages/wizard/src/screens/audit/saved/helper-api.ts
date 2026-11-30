@@ -9,7 +9,7 @@ import {
   type HelperPermission,
   type HelperSession,
 } from '@qa/types/src/browser.js';
-import { callAudit, jsonInit, type Fetch } from '../audit-call';
+import { callAudit, jsonInit, type AuditCallResult, type Fetch } from '../audit-call';
 import { announceSessionChange } from '../../../lib/session-event';
 
 /**
@@ -21,8 +21,6 @@ import { announceSessionChange } from '../../../lib/session-event';
  */
 
 export { loadCallerIsHelper } from './caller-access';
-
-export type HelperOutcome<T> = { ok: true; value: T } | { ok: false; message: string; code?: AuditErrorCode };
 
 /** The public Firebase web settings the sign-in needs. Public by design; not a secret. */
 export interface FirebaseWebConfig {
@@ -104,7 +102,7 @@ function call<T>(
   fetchImpl: Fetch,
   fallback: string,
   accept: (body: unknown) => T | null
-): Promise<HelperOutcome<T>> {
+): Promise<AuditCallResult<T>> {
   return callAudit(url, { credentials: 'same-origin', ...init }, fetchImpl, fallback, accept, REFUSALS);
 }
 
@@ -131,7 +129,7 @@ export function permissionText(permissions: readonly HelperPermission[]): string
 export type KnownHelperSignIn = 'on' | 'off' | 'unknown';
 
 let knownSignIn: KnownHelperSignIn = 'unknown';
-let pendingStatusPromise: Promise<HelperOutcome<HelperStatus>> | null = null;
+let pendingStatusPromise: Promise<AuditCallResult<HelperStatus>> | null = null;
 const statusListeners = new Set<() => void>();
 
 function setKnownSignIn(next: KnownHelperSignIn): void {
@@ -186,7 +184,7 @@ export function ensureKnownHelperSignIn(fetchImpl: Fetch = fetch): Promise<Known
 }
 
 /** `GET /api/helper/status`: is Helper sign-in set up on this copy? A 404 ERR_HELPERS_OFF means no. */
-export async function loadHelperStatus(fetchImpl: Fetch = fetch): Promise<HelperOutcome<HelperStatus>> {
+export async function loadHelperStatus(fetchImpl: Fetch = fetch): Promise<AuditCallResult<HelperStatus>> {
   const outcome = await call(
     auditPath(AUDIT_API.helperStatus.path, {}),
     { method: AUDIT_API.helperStatus.method },
@@ -197,7 +195,7 @@ export async function loadHelperStatus(fetchImpl: Fetch = fetch): Promise<Helper
         ? { enabled: body.enabled, firebase: asFirebaseConfig(body.firebase) }
         : null
   );
-  const result: HelperOutcome<HelperStatus> =
+  const result: AuditCallResult<HelperStatus> =
     !outcome.ok && outcome.code === 'ERR_HELPERS_OFF'
       ? { ok: true, value: { enabled: false, firebase: null } }
       : outcome;
@@ -206,7 +204,7 @@ export async function loadHelperStatus(fetchImpl: Fetch = fetch): Promise<Helper
 }
 
 /** `GET /api/audits/:id/helpers`: the Helpers of one Website Audit. */
-export function listHelpers(auditId: string, fetchImpl: Fetch = fetch): Promise<HelperOutcome<HelperGrant[]>> {
+export function listHelpers(auditId: string, fetchImpl: Fetch = fetch): Promise<AuditCallResult<HelperGrant[]>> {
   return call(
     auditPath(AUDIT_API.listHelpers.path, { id: auditId }),
     { method: AUDIT_API.listHelpers.method },
@@ -221,7 +219,7 @@ export function grantHelper(
   auditId: string,
   grant: HelperGrantBody,
   fetchImpl: Fetch = fetch
-): Promise<HelperOutcome<HelperGrant>> {
+): Promise<AuditCallResult<HelperGrant>> {
   const body: HelperGrantBody = { email: grant.email, permissions: withView(grant.permissions) };
   return call(
     auditPath(AUDIT_API.grantHelper.path, { id: auditId }),
@@ -233,7 +231,7 @@ export function grantHelper(
 }
 
 /** `DELETE /api/audits/:id/helpers?email=…`: removes one Helper's access to the Website Audit. */
-export function removeHelper(auditId: string, email: string, fetchImpl: Fetch = fetch): Promise<HelperOutcome<true>> {
+export function removeHelper(auditId: string, email: string, fetchImpl: Fetch = fetch): Promise<AuditCallResult<true>> {
   const query = new URLSearchParams({ email }).toString();
   return call(
     `${auditPath(AUDIT_API.removeHelper.path, { id: auditId })}?${query}`,
@@ -245,7 +243,7 @@ export function removeHelper(auditId: string, email: string, fetchImpl: Fetch = 
 }
 
 /** `POST /api/helper/session`: hands the Google ID token over once; the runner sets the Helper session cookie. */
-export function startHelperSession(idToken: string, fetchImpl: Fetch = fetch): Promise<HelperOutcome<HelperSession>> {
+export function startHelperSession(idToken: string, fetchImpl: Fetch = fetch): Promise<AuditCallResult<HelperSession>> {
   return call(
     auditPath(AUDIT_API.helperSignIn.path, {}),
     jsonInit(AUDIT_API.helperSignIn.method, { idToken }),
@@ -259,7 +257,7 @@ export function startHelperSession(idToken: string, fetchImpl: Fetch = fetch): P
 }
 
 /** `GET /api/helper/session`: the signed-in Helper and their Website Audits, when a session is open. */
-export function loadHelperSession(fetchImpl: Fetch = fetch): Promise<HelperOutcome<HelperSession>> {
+export function loadHelperSession(fetchImpl: Fetch = fetch): Promise<AuditCallResult<HelperSession>> {
   return call(
     auditPath(AUDIT_API.helperSession.path, {}),
     { method: AUDIT_API.helperSession.method },
@@ -270,7 +268,7 @@ export function loadHelperSession(fetchImpl: Fetch = fetch): Promise<HelperOutco
 }
 
 /** `DELETE /api/helper/session`: signs the Helper out. */
-export function endHelperSession(fetchImpl: Fetch = fetch): Promise<HelperOutcome<true>> {
+export function endHelperSession(fetchImpl: Fetch = fetch): Promise<AuditCallResult<true>> {
   return call(
     auditPath(AUDIT_API.helperSignOut.path, {}),
     { method: AUDIT_API.helperSignOut.method },

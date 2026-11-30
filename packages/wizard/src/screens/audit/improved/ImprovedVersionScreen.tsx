@@ -20,7 +20,7 @@ import { Link, PATHS } from '../../../lib/router';
 import { useDocumentTitle } from '../../../lib/title';
 import { AuditTabs } from '../AuditTabs';
 import { BeforeAfter } from './BeforeAfter';
-import { callAudit, type AuditOutcome, type Fetch } from '../audit-call';
+import { callAudit, type AuditCallResult, type Fetch } from '../audit-call';
 import { CompetitorsPanel } from './CompetitorsPanel';
 import { FixOptionsPanel } from './FixOptionsPanel';
 import { CopyVariantsPanel } from './CopyVariantsPanel';
@@ -72,7 +72,7 @@ export function createImprove(
   auditId: string,
   body: ImproveCreateBody,
   fetchImpl: Fetch = fetch
-): Promise<AuditOutcome<ImproveCreateReply>> {
+): Promise<AuditCallResult<ImproveCreateReply>> {
   return callAudit<ImproveCreateReply>(
     auditPath(AUDIT_API.createImprove.path, { id: auditId }),
     {

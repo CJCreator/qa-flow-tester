@@ -463,8 +463,8 @@ export function ExportDocumentsScreen({
     setDone(null);
     const outcome = await fetchDownload(url, fallbackFileName(kind, format), fetchImpl);
     if (outcome.ok) {
-      saveFile(outcome.blob, outcome.fileName);
-      setDone({ kind, fileName: outcome.fileName });
+      saveFile(outcome.value.blob, outcome.value.fileName);
+      setDone({ kind, fileName: outcome.value.fileName });
     } else {
       setError(outcome.message);
       setErrorKind(kind);

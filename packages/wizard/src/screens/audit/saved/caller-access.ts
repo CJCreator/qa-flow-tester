@@ -5,15 +5,17 @@
  * every action and the runner still refuses what a Helper may not do.
  */
 
-import type { Fetch } from '../audit-call';
+import { isRecord } from '@qa/types/src/browser.js';
+import { callAudit, type Fetch } from '../audit-call';
 
 export async function loadCallerIsHelper(fetchImpl: Fetch = fetch): Promise<boolean> {
-  try {
-    const res = await fetchImpl('/api/runner/status', { credentials: 'same-origin' });
-    if (!res.ok) return false;
-    const body: unknown = await res.json();
-    return typeof body === 'object' && body !== null && (body as { helper?: unknown }).helper === true;
-  } catch {
-    return false;
-  }
+  const got = await callAudit(
+    '/api/runner/status',
+    { credentials: 'same-origin' },
+    fetchImpl,
+    '',
+    (body) => (isRecord(body) && body.helper === true ? true : null),
+    {}
+  );
+  return got.ok;
 }

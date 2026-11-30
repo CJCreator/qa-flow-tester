@@ -220,7 +220,7 @@ describe('analysis client: request paths', () => {
     expect(fetchImpl.mock.calls[1][0]).toBe('/api/audits/abcd1234?version=2');
     expect(fetchImpl.mock.calls[0][1]?.method).toBe('GET');
     expect(latest.ok && second.ok).toBe(true);
-    if (latest.ok) expect(latest.reply.result?.pages).toHaveLength(2);
+    if (latest.ok) expect(latest.value.result?.pages).toHaveLength(2);
     expect(auditResultUrl(AUDIT_ID, 0)).toBe('/api/audits/abcd1234');
     expect(auditResultUrl(AUDIT_ID, 1.5)).toBe('/api/audits/abcd1234');
   });
@@ -233,7 +233,7 @@ describe('analysis client: request paths', () => {
       '/api/audits/abcd1234/content?path=%2Fa%20b%2F%C3%BC%3Fx%3D1%26y%3D%23top&version=3'
     );
     expect(fetchImpl.mock.calls[0][1]?.method).toBe('GET');
-    expect(outcome).toEqual({ ok: true, reply: { content: pageContent } });
+    expect(outcome).toEqual({ ok: true, value: { content: pageContent } });
     expect(pageContentUrl(AUDIT_ID, '/')).toBe('/api/audits/abcd1234/content?path=%2F');
   });
 
@@ -249,19 +249,19 @@ describe('analysis client: request paths', () => {
   });
 });
 
-describe('analysis client: refusals come back as { error, code }, never thrown', () => {
+describe('analysis client: refusals come back as { message, code }, never thrown', () => {
   it('returns the reply error and code of a refusal', async () => {
     const fetchImpl = mockFetch(() =>
       Promise.resolve(jsonResponse({ error: 'This Website Audit was deleted.', code: 'ERR_AUDIT_NOT_FOUND' }, 404))
     );
     await expect(getAuditResult(AUDIT_ID, 1, fetchImpl)).resolves.toEqual({
       ok: false,
-      error: 'This Website Audit was deleted.',
+      message: 'This Website Audit was deleted.',
       code: 'ERR_AUDIT_NOT_FOUND',
     });
     await expect(getPageContent(AUDIT_ID, '/x', 1, fetchImpl)).resolves.toEqual({
       ok: false,
-      error: 'This Website Audit was deleted.',
+      message: 'This Website Audit was deleted.',
       code: 'ERR_AUDIT_NOT_FOUND',
     });
   });
@@ -274,7 +274,7 @@ describe('analysis client: refusals come back as { error, code }, never thrown',
     );
     expect(running).toEqual({
       ok: false,
-      error: 'This Website Audit is still in progress. Its analysis shows once it has finished.',
+      message: 'This Website Audit is still in progress. Its analysis shows once it has finished.',
       code: 'ERR_AUDIT_RUNNING',
     });
     const unknown = await getAuditResult(AUDIT_ID, undefined, mockFetch(jsonResponse({ code: 'ERR_WHATEVER' }, 400)));
@@ -291,8 +291,8 @@ describe('analysis client: refusals come back as { error, code }, never thrown',
       const outcome = await call(mockFetch(() => Promise.resolve(new Response(raw, { status: 500 }))));
       expect(outcome.ok).toBe(false);
       if (!outcome.ok) {
-        expect(outcome.error).not.toContain('ENOENT');
-        expect(outcome.error).toMatch(/^The Website Audit could not be opened/);
+        expect(outcome.message).not.toContain('ENOENT');
+        expect(outcome.message).toMatch(/^The Website Audit could not be opened/);
       }
     }
   });
@@ -305,10 +305,10 @@ describe('analysis client: refusals come back as { error, code }, never thrown',
     );
     expect(down).toEqual({
       ok: false,
-      error: 'The tool is not answering. Check your connection and that the tool is still running, then try again.',
+      message: 'Release check-up isn’t responding. Check your connection and that it’s still running, then try again.',
     });
     const odd = await getAuditResult(AUDIT_ID, undefined, mockFetch(jsonResponse({ hello: 'world' })));
-    expect(odd).toEqual({ ok: false, error: 'The tool sent an answer that could not be read. Try again.' });
+    expect(odd).toEqual({ ok: false, message: 'The tool sent an answer that could not be read. Try again.' });
     const oddContent = await getPageContent(AUDIT_ID, '/', undefined, mockFetch(jsonResponse({ content: null })));
     expect(oddContent.ok).toBe(false);
   });

@@ -1,3 +1,4 @@
+import { inQuery } from './helpers/query';
 import { createElement } from 'react';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -20,7 +21,7 @@ describe('new check-up screen: Sources', () => {
   it('lists the Product context files and the docs address under Adjust the check-up', async () => {
     const { NewCheckupScreen } = await import('../src/screens/NewCheckupScreen');
     const html = renderToStaticMarkup(
-      createElement(NewCheckupScreen, {
+      createElement(inQuery(NewCheckupScreen), {
         ai: { configured: true, model: 'm' },
         onKeySaved: () => undefined,
         form: {
@@ -109,7 +110,7 @@ describe('new check-up screen: saved session', () => {
   it('shows "Saved session added" and never the contents', async () => {
     const { NewCheckupScreen } = await import('../src/screens/NewCheckupScreen');
     const html = renderToStaticMarkup(
-      createElement(NewCheckupScreen, {
+      createElement(inQuery(NewCheckupScreen), {
         ai: { configured: true, model: 'm' },
         onKeySaved: () => undefined,
         form: {
@@ -220,7 +221,7 @@ describe('new check-up screen: recovery and choices', () => {
   it('offers no built-in test app shortcut while the address is empty', async () => {
     const { NewCheckupScreen } = await import('../src/screens/NewCheckupScreen');
     const html = renderToStaticMarkup(
-      createElement(NewCheckupScreen, { ...props, ai: { configured: true, model: 'm' } })
+      createElement(inQuery(NewCheckupScreen), { ...props, ai: { configured: true, model: 'm' } })
     );
     expect(html).not.toContain('built-in test app');
     expect(html).not.toContain('pnpm fixture');
@@ -229,7 +230,7 @@ describe('new check-up screen: recovery and choices', () => {
   it('says why Start is off, and shows Retry beside the AI setup error', async () => {
     const { NewCheckupScreen } = await import('../src/screens/NewCheckupScreen');
     const html = renderToStaticMarkup(
-      createElement(NewCheckupScreen, {
+      createElement(inQuery(NewCheckupScreen), {
         ...props,
         ai: null,
         startError: 'Release check-up didn’t answer about its AI setup. Try again.',
@@ -244,7 +245,7 @@ describe('new check-up screen: recovery and choices', () => {
   it('says that looking sends and changes nothing', async () => {
     const { NewCheckupScreen } = await import('../src/screens/NewCheckupScreen');
     const html = renderToStaticMarkup(
-      createElement(NewCheckupScreen, { ...props, ai: { configured: true, model: 'm' } })
+      createElement(inQuery(NewCheckupScreen), { ...props, ai: { configured: true, model: 'm' } })
     );
     expect(html).not.toContain('Only look at it instead</');
     const source = readFileSync(fileURLToPath(new URL('../src/screens/NewCheckupScreen.tsx', import.meta.url)), 'utf8');

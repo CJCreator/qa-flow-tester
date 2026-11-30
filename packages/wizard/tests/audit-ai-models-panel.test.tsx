@@ -310,7 +310,7 @@ describe('stage-models-api', () => {
     const bad = await loadModels(fakeFetch({ status: 200, body: { models: [] } }).impl);
     expect(bad).toEqual({ ok: false, message: 'The AI models could not be loaded. Try again.' });
     const silent = await saveModels({ models: {} }, fakeFetch(new Error('ECONNREFUSED')).impl);
-    expect(!silent.ok && silent.message).toMatch(/not answering/);
+    expect(!silent.ok && silent.message).toMatch(/isn’t responding/);
     const failed = await saveModels({ models: {} }, fakeFetch({ status: 500, body: {} }).impl);
     expect(failed).toEqual({ ok: false, message: 'The AI models could not be saved. Try again.' });
   });

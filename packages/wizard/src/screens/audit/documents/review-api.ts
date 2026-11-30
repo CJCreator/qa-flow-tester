@@ -10,7 +10,7 @@ import {
   type EditOverlay,
   type PageContent,
 } from '@qa/types/src/browser.js';
-import { withQuery, callAudit, type Fetch } from '../audit-call';
+import { withQuery, callAudit, type AuditCallResult, type Fetch } from '../audit-call';
 
 /**
  * The review and edit screen's calls to the runner (REQ-020): the version and its edits
@@ -18,8 +18,6 @@ import { withQuery, callAudit, type Fetch } from '../audit-call';
  * (`GET /api/audits/:id/content`) and the save (`PATCH /api/audits/:id/edits`). Every refusal becomes a plain
  * sentence safe to show as-is; status codes and raw errors never reach the screen.
  */
-
-export type ReviewOutcome<T> = { ok: true; value: T } | { ok: false; message: string; code?: AuditErrorCode };
 
 const REFUSALS: Partial<Record<AuditErrorCode, string>> = {
   ERR_AUDIT_NOT_FOUND: 'This Website Audit was not found. It may have been deleted.',
@@ -35,7 +33,7 @@ function call<T>(
   fetchImpl: Fetch,
   fallback: string,
   accept: (body: unknown) => T | null
-): Promise<ReviewOutcome<T>> {
+): Promise<AuditCallResult<T>> {
   return callAudit(url, init, fetchImpl, fallback, accept, REFUSALS);
 }
 
@@ -58,7 +56,7 @@ export function loadAudit(
   auditId: string,
   version?: number,
   fetchImpl: Fetch = fetch
-): Promise<ReviewOutcome<AuditGetReply>> {
+): Promise<AuditCallResult<AuditGetReply>> {
   return call(
     withQuery(auditPath(AUDIT_API.get.path, { id: auditId }), { version }),
     { method: AUDIT_API.get.method },
@@ -77,7 +75,7 @@ export function loadEdits(
   auditId: string,
   version?: number,
   fetchImpl: Fetch = fetch
-): Promise<ReviewOutcome<EditOverlay>> {
+): Promise<AuditCallResult<EditOverlay>> {
   return call(
     withQuery(auditPath(AUDIT_API.getEdits.path, { id: auditId }), { version }),
     { method: AUDIT_API.getEdits.method },
@@ -93,7 +91,7 @@ export function loadPageContent(
   urlPath: string,
   version?: number,
   fetchImpl: Fetch = fetch
-): Promise<ReviewOutcome<PageContent>> {
+): Promise<AuditCallResult<PageContent>> {
   return call(
     withQuery(auditPath(AUDIT_API.content.path, { id: auditId }), { version, path: urlPath }),
     { method: AUDIT_API.content.method },
@@ -112,7 +110,7 @@ export function saveEdits(
   patch: AuditEditsPatch,
   version?: number,
   fetchImpl: Fetch = fetch
-): Promise<ReviewOutcome<EditOverlay>> {
+): Promise<AuditCallResult<EditOverlay>> {
   return call(
     withQuery(auditPath(AUDIT_API.patchEdits.path, { id: auditId }), { version }),
     {

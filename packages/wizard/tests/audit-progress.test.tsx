@@ -318,7 +318,7 @@ describe('stopAudit', () => {
     (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
 
   it('is ok only when the runner stopped something', async () => {
-    expect(await stopAudit('audit_00001', reply(202, { stopped: true }))).toEqual({ ok: true });
+    expect(await stopAudit('audit_00001', reply(202, { stopped: true }))).toEqual({ ok: true, value: true });
   });
   it('says so when the runner stopped nothing', async () => {
     expect(await stopAudit('audit_00001', reply(200, { stopped: false, message: 'not running' }))).toEqual({

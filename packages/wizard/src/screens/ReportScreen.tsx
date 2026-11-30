@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { DisabledReason, WORKING_ID, WorkingLine, reasonId, workingId } from '../components/DisabledReason';
 import { flushSync } from 'react-dom';
 import type { AspectType, Finding, ReleaseReport } from '@qa/types';
@@ -40,6 +41,7 @@ import {
   type Bucket,
   type ProblemGroup,
 } from '../lib/summary';
+import { queryKeys } from '../lib/query-keys';
 import { useDocumentTitle } from '../lib/title';
 import { looksTechnical } from '../lib/translate';
 import { hostOf } from '../lib/url';
@@ -61,24 +63,17 @@ export interface ReportActions {
 
 /** One check-up's report, at an address that never changes: /reports/<runId>. */
 export function ReportScreen({ runId, actions }: { runId: string; actions: ReportActions }) {
-  const [report, setReport] = useState<ReleaseReport | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    setReport(null);
-    setError(null);
-    getRun(runId)
-      .then((r) => !cancelled && setReport(r))
-      .catch(
-        (err) =>
-          !cancelled && setError(err instanceof RunnerError ? err.message : 'The report couldn’t be opened. Try again.')
-      );
-    return () => {
-      cancelled = true;
-    };
-  }, [runId, attempt]);
+  const queryClient = useQueryClient();
+  const reportQuery = useQuery({ queryKey: queryKeys.run(runId), queryFn: () => getRun(runId) });
+  const report = reportQuery.data ?? null;
+  // A retry shows the spinner again until the report arrives.
+  const error =
+    // A failed background refresh keeps the report already shown.
+    reportQuery.isError && !reportQuery.isFetching && !reportQuery.data
+      ? reportQuery.error instanceof RunnerError
+        ? reportQuery.error.message
+        : 'The report couldn’t be opened. Try again.'
+      : null;
 
   useDocumentTitle(report ? `Report for ${hostOf(report.targetUrl)}` : 'Report');
 
@@ -89,7 +84,7 @@ export function ReportScreen({ runId, actions }: { runId: string; actions: Repor
         <FocusHeading className="mb-4 mt-6 font-stamp text-3xl font-bold sm:text-4xl">
           This report can’t be shown
         </FocusHeading>
-        <LoadError title="The report didn’t open" onRetry={() => setAttempt((n) => n + 1)}>
+        <LoadError title="The report didn’t open" onRetry={() => void reportQuery.refetch()}>
           {error}
         </LoadError>
       </Page>
@@ -104,7 +99,13 @@ export function ReportScreen({ runId, actions }: { runId: string; actions: Repor
       </Page>
     );
   }
-  return <Report report={report} actions={actions} onReportChanged={setReport} />;
+  return (
+    <Report
+      report={report}
+      actions={actions}
+      onReportChanged={(r) => queryClient.setQueryData<ReleaseReport>(queryKeys.run(runId), r)}
+    />
+  );
 }
 
 function BackLink() {

@@ -474,7 +474,7 @@ describe('review-api', () => {
     });
     expect(await loadPageContent(AUDIT_ID, '/', 1, impl)).toMatchObject({
       ok: false,
-      message: expect.stringMatching(/not answering/),
+      message: expect.stringMatching(/isn’t responding/),
     });
   });
 

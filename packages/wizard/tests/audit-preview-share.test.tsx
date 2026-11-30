@@ -230,7 +230,7 @@ describe('Shared Link calls', () => {
     };
     const failed = await listSharedLinks(AUDIT_ID, down);
     expect(failed.ok).toBe(false);
-    if (!failed.ok) expect(failed.message).toMatch(/not answering/);
+    if (!failed.ok) expect(failed.message).toMatch(/isn’t responding/);
   });
 });
 

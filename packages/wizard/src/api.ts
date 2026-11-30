@@ -59,7 +59,7 @@ export class RunnerError extends Error {
   }
 }
 
-const NOT_RESPONDING = 'Release check-up isn’t responding. Make sure it’s still running, then try again.';
+import { NOT_RESPONDING } from './lib/not-responding';
 
 /**
  * AbortSignal.any where the browser has it (Safari 17.4+, Firefox 124+). Elsewhere a signal that aborts as soon as

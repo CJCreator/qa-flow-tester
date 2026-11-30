@@ -17,7 +17,7 @@ import {
   type ShortlistOutcome,
   type ShortlistUpdate,
 } from '@qa/types/src/browser.js';
-import { withQuery, callAudit, type Fetch } from '../audit-call';
+import { withQuery, callAudit, type AuditCallResult, type Fetch } from '../audit-call';
 import { count } from '../../../lib/format';
 import { watchAudit, type AuditEventSourceFactory } from '../start/audit-start-api';
 
@@ -27,8 +27,6 @@ import { watchAudit, type AuditEventSourceFactory } from '../start/audit-start-a
  * (`DELETE /api/audits/:id`) and the Shortlist (`GET|PUT /api/audits/:id/shortlist`, `GET /api/shortlist`).
  * Every refusal becomes a plain sentence safe to show as-is; status codes and raw errors never reach the screen.
  */
-
-export type SavedOutcome<T> = { ok: true; value: T } | { ok: false; message: string; code?: AuditErrorCode };
 
 /**
  * The wizard addresses of the Website Audit screens these screens link to. Plain paths, not imports: the
@@ -66,7 +64,7 @@ function call<T>(
   fetchImpl: Fetch,
   fallback: string,
   accept: (body: unknown) => T | null
-): Promise<SavedOutcome<T>> {
+): Promise<AuditCallResult<T>> {
   return callAudit(url, init, fetchImpl, fallback, accept, REFUSALS);
 }
 
@@ -88,7 +86,7 @@ function isEntry(value: unknown): value is ShortlistEntry {
 // ---------------------------------------------------------------------------------------------------
 
 /** `GET /api/audits`: every saved Website Audit the caller may see, each with its versions. */
-export function listAudits(fetchImpl: Fetch = fetch): Promise<SavedOutcome<AuditSummary[]>> {
+export function listAudits(fetchImpl: Fetch = fetch): Promise<AuditCallResult<AuditSummary[]>> {
   return call(
     AUDIT_API.list.path,
     { method: AUDIT_API.list.method },
@@ -103,7 +101,7 @@ export function loadVersion(
   auditId: string,
   version?: number,
   fetchImpl: Fetch = fetch
-): Promise<SavedOutcome<AuditGetReply>> {
+): Promise<AuditCallResult<AuditGetReply>> {
   return call(
     withQuery(auditPath(AUDIT_API.get.path, { id: auditId }), { version }),
     { method: AUDIT_API.get.method },
@@ -115,7 +113,7 @@ export function loadVersion(
 }
 
 /** `POST /api/audits/:id/rerun`: a new version with the same address and limits. */
-export function rerunAudit(auditId: string, fetchImpl: Fetch = fetch): Promise<SavedOutcome<AuditStartReply>> {
+export function rerunAudit(auditId: string, fetchImpl: Fetch = fetch): Promise<AuditCallResult<AuditStartReply>> {
   return call(
     auditPath(AUDIT_API.rerun.path, { id: auditId }),
     { method: AUDIT_API.rerun.method },
@@ -129,7 +127,7 @@ export function rerunAudit(auditId: string, fetchImpl: Fetch = fetch): Promise<S
 }
 
 /** `POST /api/audits/:id/resume`: the paused latest version carries on from its checkpoint (T-407). */
-export function resumeAudit(auditId: string, fetchImpl: Fetch = fetch): Promise<SavedOutcome<AuditStartReply>> {
+export function resumeAudit(auditId: string, fetchImpl: Fetch = fetch): Promise<AuditCallResult<AuditStartReply>> {
   return call(
     auditPath(AUDIT_API.resume.path, { id: auditId }),
     { method: AUDIT_API.resume.method },
@@ -155,7 +153,7 @@ export function pausedVersion(summary: AuditSummary): AuditVersion | null {
 export async function rerunAndReload(
   auditId: string,
   fetchImpl: Fetch = fetch
-): Promise<SavedOutcome<{ started: AuditStartReply; summary: AuditSummary | null }>> {
+): Promise<AuditCallResult<{ started: AuditStartReply; summary: AuditSummary | null }>> {
   const started = await rerunAudit(auditId, fetchImpl);
   if (!started.ok) return started;
   const reloaded = await loadVersion(auditId, undefined, fetchImpl);
@@ -163,7 +161,7 @@ export async function rerunAndReload(
 }
 
 /** `DELETE /api/audits/:id`: every version, edit, file, Shortlist entry, Shared Link and Helper access. */
-export function deleteAudit(auditId: string, fetchImpl: Fetch = fetch): Promise<SavedOutcome<true>> {
+export function deleteAudit(auditId: string, fetchImpl: Fetch = fetch): Promise<AuditCallResult<true>> {
   return call(
     auditPath(AUDIT_API.remove.path, { id: auditId }),
     { method: AUDIT_API.remove.method },
@@ -174,7 +172,10 @@ export function deleteAudit(auditId: string, fetchImpl: Fetch = fetch): Promise<
 }
 
 /** `GET /api/audits/:id/shortlist`: the saved Shortlist entry. */
-export function loadShortlistEntry(auditId: string, fetchImpl: Fetch = fetch): Promise<SavedOutcome<ShortlistEntry>> {
+export function loadShortlistEntry(
+  auditId: string,
+  fetchImpl: Fetch = fetch
+): Promise<AuditCallResult<ShortlistEntry>> {
   return call(
     auditPath(AUDIT_API.getShortlist.path, { id: auditId }),
     { method: AUDIT_API.getShortlist.method },
@@ -189,7 +190,7 @@ export function saveShortlistEntry(
   auditId: string,
   update: ShortlistUpdate,
   fetchImpl: Fetch = fetch
-): Promise<SavedOutcome<ShortlistEntry>> {
+): Promise<AuditCallResult<ShortlistEntry>> {
   return call(
     auditPath(AUDIT_API.putShortlist.path, { id: auditId }),
     {
@@ -207,7 +208,7 @@ export function saveShortlistEntry(
 export function listShortlist(
   query: ShortlistListQuery = {},
   fetchImpl: Fetch = fetch
-): Promise<SavedOutcome<ShortlistListItem[]>> {
+): Promise<AuditCallResult<ShortlistListItem[]>> {
   return call(
     withQuery(AUDIT_API.listShortlist.path, { mark: query.mark, outcome: query.outcome }),
     { method: AUDIT_API.listShortlist.method },
