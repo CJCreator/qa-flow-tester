@@ -1,6 +1,6 @@
 # 0051: Architecture Rules Checked by a Test
 
-Status: Proposed, 2026-11-28 (architecture clean-up, branch `worktree-entropy-reduction`; waiting for the owner's review).
+Status: Accepted, 2026-11-28 (the owner's architecture clean-up goal asked for machine-checked rules; branch `worktree-entropy-reduction`).
 
 ## Context
 

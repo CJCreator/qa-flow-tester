@@ -78,7 +78,7 @@ wrapper would be a shallow layer).
   goes to the server log only). The Word converter's refusals get their own type (`DocxRefusedError`), so the
   sender still sees "not a Word file" or "expands to more than 20 MB", while library errors stay in the log.
 - An oversized sign-in request answers 413 "too large" like every other route (a bad body is still a failed
-  sign-in). Every 413 now closes the connection: the body is not read to its end, and a keep-alive client
+  sign-in). A reply after a body the runner stopped reading (any status) now closes the connection, and a keep-alive client
   (every browser, Node's default agent) otherwise waited forever on its next request.
 - Live updates, the status page's last error, Plan updates and comparison jobs: a typed `ERR_` error keeps its
   sentence (sign-in failed, site blocked...); anything else is a fixed sentence, with the detail in the server
@@ -112,6 +112,21 @@ wrapper would be a shallow layer).
       Known gap: the "invalid form sends no request" guard now lives in the screen, and the wizard has no DOM
       test setup to drive it; the form check itself is tested.
 - Kept on purpose: one shared browser policy slot; email hashes stay separate.
+
+## Found in the live run of 2026-11-30 (already on `main`; not fixed here)
+
+- "Plan with fixed rules now, using no AI requests" still checks the saved AI key: the wizard sends
+  `planWithoutAI` but `useAI: true`, so a broken saved key stops the check-up (`run-ai.ts` `prepare`, same
+  logic on `main`). The product guide says fixed rules need no key.
+- A typed failure sentence the wizard has no pattern for (e.g. "The key was not recognised. Check it in
+  Settings") is shown as the generic "Something went wrong" (`plainFailure`).
+- A Website Audit's AI notes step waited more than 8 minutes on a provider outage with no overall timeout.
+- `DELETE /api/runs/<unknown id>` answers 200 `{ deleted: true }`; the deleted-audit page offers "Try again"
+  on a 404.
+
+Fixed from the same run: the 1f change had replaced untyped failures with one sentence before the wizard saw
+them, so its explanations (site unreachable, robots.txt, AI key refused, timeout) all fell back to the generic
+sentence. One shared classifier, `failureKind` in `@qa/types`, now decides which failures keep their text.
 
 ## Left as is, on purpose
 
