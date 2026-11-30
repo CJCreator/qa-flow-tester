@@ -24,7 +24,8 @@ describe('isInside', () => {
     expect(isInside(root, path.join(root, 'a', '..', '..', 'x'))).toBe(false);
     expect(isInside(root, root + '/c/../d')).toBe(true);
     // A backslash is a separator only on Windows; on POSIX it is part of a file name.
-    expect(isInside(root, root + '\\..\\x')).toBe(process.platform !== 'win32');
+    // So `<root>/..\x` is a "..\x" file inside the root on POSIX, and a step up to <root's parent>\x on Windows.
+    expect(isInside(root, root + path.sep + '..\\x')).toBe(process.platform !== 'win32');
   });
   it.runIf(process.platform === 'win32')('refuses another drive', () => {
     expect(isInside('C:\\a\\b', 'D:\\a\\b\\c')).toBe(false);
