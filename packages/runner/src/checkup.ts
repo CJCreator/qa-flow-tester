@@ -306,16 +306,24 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = process.env):
     throw new Error(`The AI provider must be one of ${PROVIDERS.join(', ')}, not "${provider}"`);
   }
 
-  const maxPages =
-    parseWholeNumberInRange(flagMap.get('--max-pages') ?? env.QA_MAX_PAGES, '--max-pages', 1, 1000) ?? 50;
-  const crawlConcurrency = parseWholeNumberInRange(
-    flagMap.get('--concurrency') ?? env.QA_CONCURRENCY,
-    '--concurrency',
-    1,
-    5
-  );
+  // A flag that is not a whole number in range refuses to start; the environment variable falls back to the default.
+  const wholeSetting = <D extends number | undefined>(
+    flagName: string,
+    envName: string,
+    min: number,
+    max: number,
+    fallback: D
+  ): number | D => {
+    // CI input is strict on purpose (T-356): a bad flag or QA_* value stops the run with a sentence naming it,
+    // instead of quietly using the default the way the server's settings do.
+    const flag = flagMap.get(flagName);
+    const raw = flag !== undefined ? flag : env[envName];
+    return parseWholeNumberInRange(raw, flagName, min, max) ?? fallback;
+  };
+  const maxPages = wholeSetting('--max-pages', 'QA_MAX_PAGES', 1, 1000, 50);
+  const crawlConcurrency = wholeSetting('--concurrency', 'QA_CONCURRENCY', 1, 5, undefined);
   const testCap = parseWholeNumberInRange(flagMap.get('--test-cap'), '--test-cap', 1, 100000);
-  const crawlDelayMs = parseWholeNumberInRange(flagMap.get('--delay') ?? env.QA_DELAY_MS, '--delay', 0, 2000);
+  const crawlDelayMs = wholeSetting('--delay', 'QA_DELAY_MS', 0, 2000, undefined);
 
   const docs = flagDocs.length
     ? flagDocs

@@ -3,13 +3,12 @@ import { defaultUiApps } from './ui-static.js';
 import { isLoopbackBindHost } from './bind-host.js';
 import { createShutdown } from './shutdown.js';
 import { isBetaEnv } from './beta.js';
+import { envInt, MAX_STEP_TIMEOUT_MS } from '@qa/core';
 
 // Render and Cloud Run say which port to listen on with PORT (Cloud Run sets K_SERVICE). It is only trusted there,
 // so a PORT set in someone's shell can't move a local runner.
-const port = parseInt(
-  ((process.env.RENDER || process.env.K_SERVICE) && process.env.PORT) || process.env.RUNNER_PORT || '3001',
-  10
-);
+const hostedPort = (process.env.RENDER || process.env.K_SERVICE) && process.env.PORT;
+const port = envInt({ PORT: hostedPort || process.env.RUNNER_PORT }, 'PORT', { default: 3001, min: 1, max: 65535 });
 const host = process.env.RUNNER_HOST || 'localhost';
 const outputDir = process.env.RUNNER_OUTPUT_DIR || undefined;
 const dataDir = process.env.RUNNER_DATA_DIR || undefined;
@@ -31,8 +30,12 @@ const allowedOrigins = originList
   : undefined;
 const accessToken = process.env.RUNNER_ACCESS_TOKEN?.trim() || undefined;
 const beta = isBetaEnv();
-// Invalid or non-positive values fall back to the default inside the orchestrator.
-const stepTimeoutMs = process.env.RUNNER_STEP_TIMEOUT_MS ? Number(process.env.RUNNER_STEP_TIMEOUT_MS) : undefined;
+// Unset or invalid: undefined, and the orchestrator uses its own default.
+const stepTimeoutMs = envInt(process.env, 'RUNNER_STEP_TIMEOUT_MS', {
+  default: undefined,
+  min: 1,
+  max: MAX_STEP_TIMEOUT_MS,
+});
 
 if (!isLoopbackBindHost(host) && !accessToken) {
   console.error(

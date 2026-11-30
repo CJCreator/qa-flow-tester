@@ -533,7 +533,7 @@ export function createCheckupRun(session: CheckupSession, deps: RunDeps = {}): C
         visibility: context.visibility,
         stepTimeoutMs: deps.stepTimeoutMs,
         // ADR 0048: 4 test workers on a local runner, 1 on the hosted copy (beta), unless RUNNER_TEST_WORKERS says.
-        testWorkers: testWorkerCount(process.env.RUNNER_TEST_WORKERS, !!deps.beta),
+        testWorkers: testWorkerCount(process.env, !!deps.beta),
         onEvent: (event) => {
           if (current()) forwardRunEvent(event);
         },

@@ -14,6 +14,7 @@ import {
   type ResolvedServiceKey,
   type SecretStore,
   type ServiceKeyName,
+  envInt,
 } from '@qa/core';
 
 /**
@@ -109,8 +110,7 @@ const newSessionTimes = new Map<string, number[]>();
  * Default 1: Cloud Run's front end. 0 ignores the header and uses the socket address. At most 5.
  */
 export function trustedProxyHops(env: Record<string, string | undefined> = process.env): number {
-  const raw = env.RUNNER_TRUSTED_PROXY_HOPS?.trim();
-  return raw !== undefined && /^[0-5]$/.test(raw) ? Number(raw) : 1;
+  return envInt(env, 'RUNNER_TRUSTED_PROXY_HOPS', { default: 1, min: 0, max: 5 });
 }
 
 /** The client address: the X-Forwarded-For entry the outermost trusted proxy added, or the socket's. */
@@ -195,12 +195,6 @@ export interface BetaLimitHit {
   suggestion: string;
 }
 
-function positiveWhole(value: string | undefined, fallback: number): number {
-  if (value === undefined || !/^\d+$/.test(value)) return fallback;
-  const n = Number(value);
-  return Number.isSafeInteger(n) && n >= 1 ? n : fallback;
-}
-
 /** RUNNER_BETA: `1` or `true` turns on shared-beta mode; anything else, or unset, leaves it off. */
 export function isBetaEnv(env: Record<string, string | undefined> = process.env): boolean {
   return env.RUNNER_BETA === '1' || env.RUNNER_BETA === 'true';
@@ -209,8 +203,8 @@ export function isBetaEnv(env: Record<string, string | undefined> = process.env)
 /** Limits from RUNNER_BETA_RUNS_PER_VISITOR and RUNNER_BETA_RUNS_PER_DAY; unset or invalid values use the defaults. */
 export function betaLimitsFromEnv(env: Record<string, string | undefined> = process.env): BetaLimits {
   return {
-    perVisitor: positiveWhole(env.RUNNER_BETA_RUNS_PER_VISITOR, DEFAULT_RUNS_PER_VISITOR),
-    perDay: positiveWhole(env.RUNNER_BETA_RUNS_PER_DAY, DEFAULT_RUNS_PER_DAY),
+    perVisitor: envInt(env, 'RUNNER_BETA_RUNS_PER_VISITOR', { default: DEFAULT_RUNS_PER_VISITOR, min: 1 }),
+    perDay: envInt(env, 'RUNNER_BETA_RUNS_PER_DAY', { default: DEFAULT_RUNS_PER_DAY, min: 1 }),
   };
 }
 

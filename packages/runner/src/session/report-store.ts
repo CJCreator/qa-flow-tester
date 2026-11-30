@@ -1,6 +1,6 @@
 import fs from 'fs/promises';
 import path from 'path';
-import { isInside, writeJsonAtomic } from '@qa/core';
+import { envInt, isInside, writeJsonAtomic } from '@qa/core';
 import type { ReleaseReport, RunSummary } from '@qa/types';
 import { releaseVerdict, isRunSummary, isReleaseReportShape } from '@qa/types';
 import type { SessionPaths } from './checkup-session.js';
@@ -10,11 +10,7 @@ export const RUN_RETENTION_DAYS_DEFAULT = 30;
 export const MAX_RUNS_TOTAL = 100;
 
 export function runRetentionDays(env: NodeJS.ProcessEnv | Record<string, string | undefined> = process.env): number {
-  const raw = env.RUNNER_RUN_RETENTION_DAYS?.trim();
-  if (!raw || !/^\d+$/.test(raw)) return RUN_RETENTION_DAYS_DEFAULT;
-  const days = parseInt(raw, 10);
-  if (!Number.isInteger(days) || days < 1 || days > 365) return RUN_RETENTION_DAYS_DEFAULT;
-  return days;
+  return envInt(env, 'RUNNER_RUN_RETENTION_DAYS', { default: RUN_RETENTION_DAYS_DEFAULT, min: 1, max: 365 });
 }
 
 export function isRunId(value: string): boolean {
