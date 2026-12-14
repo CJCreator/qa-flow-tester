@@ -1,9 +1,11 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { redactedMessage, RunnerServer } from '../src/server.js';
+import { freePort } from './helpers/free-port.js';
 import path from 'path';
 import os from 'os';
 import { promises as fs, mkdtempSync } from 'fs';
 import http from 'http';
+import { testKeyResolver } from './helpers/test-key-store.js';
 
 describe('error redaction', () => {
   it('redacts passwords, tokens, usernames from roles', () => {
@@ -63,7 +65,7 @@ describe('error redaction', () => {
   });
 
   it('redacts query secrets in server RUN_FAILED events when discovery fails to connect', async () => {
-    const RUNNER_PORT = 3681;
+    const RUNNER_PORT = await freePort();
     // A new folder per run, outside the repository: inside OneDrive the sync client picks up every file a run
     // writes and holds files open so the clean-up fails.
     const scratch = mkdtempSync(path.join(os.tmpdir(), 'qa-test-error-redaction-'));
@@ -71,6 +73,7 @@ describe('error redaction', () => {
     const dataDir = `${outputDir}-data`;
 
     const runner = new RunnerServer({
+      keyResolver: testKeyResolver(),
       port: RUNNER_PORT,
       outputDir,
       dataDir,
@@ -105,11 +108,13 @@ describe('error redaction', () => {
 
       // Wait for run to fail. Starting Chromium and failing to connect took over 10 s on a busy laptop, so
       // the wait runs to within the test's own 60 s rather than a fixed 10 s (REQ-046).
-      for (let i = 0; i < 200; i++) {
-        const statusRes = await (await fetch(`http://localhost:${RUNNER_PORT}/api/runner/status`)).json();
-        if (statusRes.phase === 'failed') break;
-        await new Promise((r) => setTimeout(r, 250));
-      }
+      await vi.waitFor(
+        async () => {
+          const statusRes = await (await fetch(`http://localhost:${RUNNER_PORT}/api/runner/status`)).json();
+          if (statusRes.phase !== 'failed') throw new Error(`Waiting for failed phase, got ${statusRes.phase}`);
+        },
+        { timeout: 50_000, interval: 250 }
+      );
 
       sseReq.destroy();
 

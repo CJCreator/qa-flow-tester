@@ -7,6 +7,7 @@ import http from 'http';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { RunnerServer } from '../src/server.js';
+import { testKeyResolver } from './helpers/test-key-store.js';
 
 const PORT = 3733;
 const scratch = path.join(process.cwd(), '.tmp-baseline-accept');
@@ -72,7 +73,7 @@ describe('POST /api/runner/baselines/accept', () => {
     await fs.mkdir(path.join(outputDir, 'runs', 'run-1', 'evidence'), { recursive: true });
     await fs.writeFile(path.join(outputDir, 'auth', 'admin.json'), '{"cookies":"secret"}');
     await fs.writeFile(path.join(outputDir, 'runs', 'run-1', 'evidence', 'shot.png'), 'png');
-    server = new RunnerServer({ port: PORT, outputDir, dataDir: path.join(scratch, 'data') });
+    server = new RunnerServer({ keyResolver: testKeyResolver(), port: PORT, outputDir, dataDir: path.join(scratch, 'data') });
     await server.start();
   });
 

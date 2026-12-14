@@ -8,12 +8,14 @@ import http from 'http';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { RunnerServer } from '../src/server.js';
+import { freePort } from './helpers/free-port.js';
 import { claimProofCheck, enterSession, peekProofToken, proofTokenFor, sessionFor } from '../src/beta.js';
 import type { NetDeps, RawResponse } from '@qa/core';
+import { testKeyResolver } from './helpers/test-key-store.js';
 
-const PORT = 3574;
-const KEYED_PORT = 3575;
-const LOCAL_PORT = 3576;
+let PORT = 0;
+let KEYED_PORT = 0;
+let LOCAL_PORT = 0;
 const ACCESS = 'access-key-for-proof-test';
 const scratch = path.join(process.cwd(), '.tmp-domain-proof');
 
@@ -94,6 +96,7 @@ describe('POST /api/runner/domain-proof on a shared copy', () => {
   let local: RunnerServer;
 
   beforeAll(async () => {
+    [PORT, KEYED_PORT, LOCAL_PORT] = await Promise.all([freePort(), freePort(), freePort()]);
     server = new RunnerServer({
       port: PORT,
       outputDir: path.join(scratch, 'report'),
@@ -110,6 +113,7 @@ describe('POST /api/runner/domain-proof on a shared copy', () => {
       hostChecks,
     });
     local = new RunnerServer({
+      keyResolver: testKeyResolver(),
       port: LOCAL_PORT,
       outputDir: path.join(scratch, 'report-local'),
       dataDir: path.join(scratch, 'data-local'),

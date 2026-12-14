@@ -8,6 +8,7 @@ import path from 'path';
 import os from 'os';
 import { pathToFileURL } from 'url';
 import fs from 'fs';
+import { freePort } from './helpers/free-port.js';
 
 const cli = path.join(__dirname, '..', 'src', 'cli.ts');
 let dir: string;
@@ -72,13 +73,14 @@ function exited(child: ChildProcess, ms: number): Promise<number | null | 'runni
 
 describe('runner and unhandled rejections', () => {
   it('keeps answering /api/runner/status after one rejected promise', async () => {
-    const { child, waitFor } = start(3931);
+    const port = await freePort();
+    const { child, waitFor } = start(port);
     try {
       await waitFor('Open http://');
       fs.writeFileSync(path.join(dir, 'reject'), '1');
       await waitFor('Unhandled promise rejection (1 in the last minute)');
       expect(await exited(child, 1000)).toBe('running');
-      const res = await fetch('http://localhost:3931/api/runner/status');
+      const res = await fetch(`http://localhost:${port}/api/runner/status`);
       expect(res.status).toBe(200);
     } finally {
       child.kill();
@@ -86,7 +88,8 @@ describe('runner and unhandled rejections', () => {
   }, 40000);
 
   it('shuts down after five quick rejections', async () => {
-    const { child, waitFor, output } = start(3932);
+    const port = await freePort();
+    const { child, waitFor, output } = start(port);
     try {
       await waitFor('Open http://');
       fs.writeFileSync(path.join(dir, 'reject'), '5');

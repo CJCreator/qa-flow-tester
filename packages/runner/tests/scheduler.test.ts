@@ -6,6 +6,8 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import { SchedulerManager, type CheckupSchedule, type ScheduleStore } from '../src/scheduler.js';
 import { RunnerServer } from '../src/server.js';
+import { testKeyResolver } from './helpers/test-key-store.js';
+import { freePort } from './helpers/free-port.js';
 
 const scratch = path.join(process.cwd(), '.tmp-scheduler');
 
@@ -75,7 +77,8 @@ describe('The scheduler', () => {
     const start = vi.spyOn(SchedulerManager.prototype, 'start');
     const stop = vi.spyOn(SchedulerManager.prototype, 'stop');
     const server = new RunnerServer({
-      port: 3741,
+      keyResolver: testKeyResolver(),
+      port: await freePort(),
       outputDir: path.join(scratch, 'report'),
       dataDir: path.join(scratch, 'data'),
     });
@@ -232,7 +235,7 @@ describe('The scheduler on a beta server', () => {
     const dir = path.join(process.cwd(), '.tmp-scheduler-beta');
     const start = vi.spyOn(SchedulerManager.prototype, 'start');
     const server = new RunnerServer({
-      port: 3742,
+      port: await freePort(),
       outputDir: path.join(dir, 'report'),
       dataDir: path.join(dir, 'data'),
       beta: true,

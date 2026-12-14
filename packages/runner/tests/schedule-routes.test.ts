@@ -16,6 +16,7 @@ import { createHelperAccess, helperSettingsFromEnv } from '../src/helpers/index.
 import { HELPER_COOKIE, signHelperSession } from '../src/helpers/helper-session.js';
 import type { CheckupSchedule, ScheduleStore } from '../src/scheduler.js';
 import { freePort } from './helpers/free-port.js';
+import { testKeyResolver } from './helpers/test-key-store.js';
 
 const SA = 'qa-scheduler@proj.iam.gserviceaccount.com';
 const AUD = 'https://qa.example.run.app';
@@ -124,6 +125,7 @@ describe('POST /api/runner/schedules/tick (non-beta)', () => {
   beforeAll(async () => {
     PORT = await freePort();
     server = new RunnerServer({
+      keyResolver: testKeyResolver(),
       port: PORT,
       outputDir: path.join(scratch, 'a-report'),
       dataDir: path.join(scratch, 'a-data'),
@@ -171,6 +173,7 @@ describe('the tick with SCHEDULER_SERVICE_ACCOUNT unset', () => {
   beforeAll(async () => {
     delete process.env.SCHEDULER_SERVICE_ACCOUNT;
     server = new RunnerServer({
+      keyResolver: testKeyResolver(),
       port: PORT,
       outputDir: path.join(scratch, 'b-report'),
       dataDir: path.join(scratch, 'b-data'),
@@ -340,6 +343,7 @@ describe('a due localhost schedule on a non-beta copy', () => {
   it('still starts a read-only run (no AI, not owner)', async () => {
     const store = memoryStore([sched({ id: 'sched_5_loc' })]);
     const server = new RunnerServer({
+      keyResolver: testKeyResolver(),
       port: PORT,
       outputDir: path.join(scratch, 'd-report'),
       dataDir: path.join(scratch, 'd-data'),

@@ -9,12 +9,15 @@ vi.mock('@qa/core', async (importOriginal) => ({
 }));
 
 import { RunnerServer } from '../src/server.js';
+import { testKeyResolver } from './helpers/test-key-store.js';
+import { freePort } from './helpers/free-port.js';
 
 describe('RunnerServer.stop', () => {
   it('closes the shared PDF browser', async () => {
     const scratch = path.join(process.cwd(), '.tmp-stop-pdf');
     const server = new RunnerServer({
-      port: 3584,
+      keyResolver: testKeyResolver(),
+      port: await freePort(),
       outputDir: path.join(scratch, 'report'),
       dataDir: path.join(scratch, 'data'),
     });

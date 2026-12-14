@@ -16,6 +16,7 @@ import { RunnerServer } from '../src/server.js';
 import { createHelperAccess } from '../src/helpers/helper-access.js';
 import type { KeysFetch } from '../src/helpers/firebase-token.js';
 import { auditDocContents, auditDocResult } from '../../core/tests/helpers/audit-doc-fixture.js';
+import { testKeyResolver } from './helpers/test-key-store.js';
 
 const ACCESS = 'persistence-key-0123456789';
 const PROJECT = 'qa-persistence-test';
@@ -102,6 +103,7 @@ function newRunner(
   extra: { beta?: boolean; helperAccess?: ReturnType<typeof createHelperAccess> } = {}
 ): RunnerServer {
   return new RunnerServer({
+    keyResolver: extra.beta ? undefined : testKeyResolver(),
     port,
     host: 'localhost',
     outputDir: path.join(dir, 'report'),

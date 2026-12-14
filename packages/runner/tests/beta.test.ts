@@ -18,6 +18,7 @@ import {
   pinSession,
 } from '../src/beta.js';
 import type { OpenRouterClient } from '@qa/core';
+import { testKeyResolver } from './helpers/test-key-store.js';
 
 const PORT = 3571;
 const LIMIT_PORT = 3572;
@@ -528,6 +529,7 @@ describe('beta limits: a runner that is not a beta', () => {
   it('beta limits: a runner that is not a beta is never limited', async () => {
     const limits = { perVisitor: 1, perDay: 1 };
     const server = new RunnerServer({
+      keyResolver: testKeyResolver(),
       port: LIMIT_PORT,
       outputDir: path.join(scratch, 'plain-report'),
       dataDir: path.join(scratch, 'plain-data'),

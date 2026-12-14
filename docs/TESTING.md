@@ -1,6 +1,6 @@
 # Testing
 
-Runner: vitest. Node environment, 30 s test and hook timeouts, tests in `packages/*/tests/**/*.test.ts(x)` (`vitest.config.ts`). Worker count is one per 4 GB of memory, at most CPUs minus one; `--maxWorkers` overrides it.
+Runner: vitest. Node environment (a wizard file that needs a DOM starts with `// @vitest-environment happy-dom`, [ADR 0057](adr/0057-test-environments-and-no-keychain-in-tests.md)), 30 s test and hook timeouts, tests in `packages/*/tests/**/*.test.ts(x)` (`vitest.config.ts`). Worker count is one per 4 GB of memory, at most CPUs minus one; `--maxWorkers` overrides it.
 
 ## Tiers
 
@@ -13,7 +13,7 @@ Runner: vitest. Node environment, 30 s test and hook timeouts, tests in `package
 
 `pnpm test:all` runs both. A file is `browser` only if the `BROWSER_TESTS` list in `vitest.workspace.ts` names it; every other file is `unit`. Add a file to that list when it launches Chromium. A unit test may start a `RunnerServer` or an `http.createServer` stub on `127.0.0.1`, on a port the OS picks (`packages/runner/tests/helpers/free-port.ts`, or `listen(0)`), never on a fixed port.
 
-Other commands: `pnpm test:watch`; one file: `pnpm exec vitest run <file>`; `pnpm typecheck` (`tsc -p tsconfig.test.json --noEmit`, includes tests; blocking in `ci.yml`); `pnpm test:plugin` (the `plugins/repo-orchestrator` checks; blocking in `ci.yml`).
+Other commands: `pnpm test:watch`; `pnpm test:coverage` (unit tier with a coverage report in `coverage/`, source files only, no threshold yet); one file: `pnpm exec vitest run <file>`; `pnpm typecheck` (`tsc -p tsconfig.test.json --noEmit`, includes tests; blocking in `ci.yml`); `pnpm test:plugin` (the `plugins/repo-orchestrator` checks; blocking in `ci.yml`).
 
 `release.yml` runs `pnpm exec vitest run --project unit` (the unit tier; the browser tier runs nightly).
 
@@ -66,6 +66,7 @@ Plan Review's "Export as Playwright tests" (`GET /api/runner/plan/export`, `pack
 - Name tests after behavior, in `CONTEXT.md` terms. A bug fix starts with a test that reproduces it.
 - `findings.json` is checked against `docs/findings.schema.json` (`packages/core/tests/findings-contract.test.ts`) with an in-repo validator (`packages/core/tests/helpers/json-schema-lite.ts`, no `ajv`). A schema keyword the validator lacks fails the test.
 - Tests create their own `.tmp-*` folders; there is no global setup file.
+- Never read the OS keychain in a test: build a `RunnerServer` or `KeyResolver` with `testKeyResolver()` from `packages/runner/tests/helpers/test-key-store.ts`. `no-keychain-in-tests.test.ts` enforces it ([ADR 0057](adr/0057-test-environments-and-no-keychain-in-tests.md)).
 
 ## Benchmarks
 

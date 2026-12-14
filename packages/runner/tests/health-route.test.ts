@@ -7,6 +7,7 @@ import http from 'http';
 import path from 'path';
 import { promises as fs } from 'fs';
 import { RunnerServer } from '../src/server.js';
+import { testKeyResolver } from './helpers/test-key-store.js';
 
 describe('health routes', () => {
   const outputDir = path.join(process.cwd(), '.tmp-health-route');
@@ -27,7 +28,7 @@ describe('health routes', () => {
     });
     await new Promise<void>((resolve) => probe.close(() => resolve()));
 
-    runner = new RunnerServer({ port, outputDir, dataDir });
+    runner = new RunnerServer({ keyResolver: testKeyResolver(), port, outputDir, dataDir });
     base = await runner.start();
   }, 30000);
 

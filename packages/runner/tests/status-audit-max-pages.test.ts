@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { AUDIT_LIMIT_DEFAULTS } from '@qa/types';
 import { RunnerServer } from '../src/server.js';
 import { freePort } from './helpers/free-port.js';
+import { testKeyResolver } from './helpers/test-key-store.js';
 
 const KEY = 'fake-access-key-for-tests-0123456789';
 let runner: RunnerServer | undefined;
@@ -28,7 +29,7 @@ describe('status auditMaxPages', () => {
 
   it('is absent on a local runner', async () => {
     const port = await freePort();
-    runner = new RunnerServer({ port });
+    runner = new RunnerServer({ keyResolver: testKeyResolver(), port });
     await runner.start();
     const res = await fetch(`http://localhost:${port}/api/runner/status`);
     const body = (await res.json()) as Record<string, unknown>;

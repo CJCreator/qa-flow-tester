@@ -8,6 +8,7 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import { RunnerServer } from '../src/server.js';
 import type { CheckupSession } from '../src/session/checkup-session.js';
+import { testKeyResolver } from './helpers/test-key-store.js';
 
 const KEY = 'k3y-status-run-events-0123456789';
 const PORT = 3932;
@@ -41,7 +42,7 @@ describe('status reads and run events (S11, M6)', () => {
 
   beforeAll(async () => {
     await fs.rm(scratch, { recursive: true, force: true });
-    server = new RunnerServer({ port: PORT, outputDir: path.join(scratch, 'report'), dataDir, accessToken: KEY });
+    server = new RunnerServer({ keyResolver: testKeyResolver(), port: PORT, outputDir: path.join(scratch, 'report'), dataDir, accessToken: KEY });
     await server.start();
     session = (server as unknown as { session: CheckupSession }).session;
   });

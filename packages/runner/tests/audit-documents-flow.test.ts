@@ -22,6 +22,7 @@ import { AUDIT_DOCUMENT_KINDS, type AuditResult, type AuditRequest } from '@qa/t
 import { findClaimWords, labelsFor, pageContentName, type AuditStore } from '@qa/core';
 import { RunnerServer } from '../src/server.js';
 import { auditDocContents, auditDocResult, PATHS } from '../../core/tests/helpers/audit-doc-fixture.js';
+import { blockGoogleSignIn, testKeyResolver } from './helpers/test-key-store.js';
 
 const PORT = 3761;
 
@@ -222,6 +223,7 @@ function watchOutbound(): void {
 
 function newServer(): RunnerServer {
   return new RunnerServer({
+    keyResolver: testKeyResolver(),
     port: PORT,
     host: 'localhost',
     outputDir: path.join(scratch, 'report'),
@@ -250,12 +252,15 @@ async function seedFinishedAudit(): Promise<void> {
 
 const exportUrl = (query: string) => `/api/audits/${auditId}/export?${query}`;
 const pitchUrl = (query: string) => `/api/audits/${auditId}/pitch?${query}`;
+let restoreGoogleSignIn: (() => void) | undefined;
 const ownerUrl = (query: string) => `/api/audits/${auditId}/owner?${query}`;
 
 beforeAll(async () => {
   scratch = await fs.mkdtemp(path.join(os.tmpdir(), 'qa-audit-documents-flow-'));
   dataDir = path.join(scratch, 'data');
   watchOutbound();
+  // No AI on this run: the injected key store is empty and this machine's Google sign-in is hidden.
+  restoreGoogleSignIn = blockGoogleSignIn();
 
   // First runner: seed, then edit and save settings over HTTP.
   server = newServer();
@@ -303,6 +308,7 @@ beforeAll(async () => {
 }, 120_000);
 
 afterAll(async () => {
+  restoreGoogleSignIn?.();
   await server?.stop();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();

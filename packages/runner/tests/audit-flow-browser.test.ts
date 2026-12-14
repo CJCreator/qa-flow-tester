@@ -20,6 +20,7 @@ import { chromium, type Browser } from 'playwright';
 import { AUDIT_DOCUMENT_KINDS, type AuditProgressEvent } from '@qa/types';
 import { KeyResolver, runAuditCrawl, type NetDeps, type PinnedRequest } from '@qa/core';
 import { RunnerServer } from '../src/server.js';
+import { MemorySecretStore } from './helpers/test-key-store.js';
 
 const PORT = 3849;
 const ACCESS = 'flow-test-access-token-987654321';
@@ -225,7 +226,7 @@ beforeAll(async () => {
     outputDir: path.join(scratch, 'report'),
     dataDir: path.join(scratch, 'data'),
     accessToken: ACCESS,
-    keyResolver: new NoKeysResolver(scratch, undefined, { keyDir: path.join(scratch, 'keys') }),
+    keyResolver: new NoKeysResolver(scratch, new MemorySecretStore(), { keyDir: path.join(scratch, 'keys') }),
     auditCheckAddress: async (url) => ({
       ok: true,
       finalUrl: url,

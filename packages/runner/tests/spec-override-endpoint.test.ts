@@ -3,6 +3,7 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import os from 'os';
 import { RunnerServer } from '../src/server.js';
+import { testKeyResolver } from './helpers/test-key-store.js';
 
 describe('Spec Drift Override Endpoints (FR-2.6, FR-9.4.1)', () => {
   const PORT = 3899;
@@ -13,6 +14,7 @@ describe('Spec Drift Override Endpoints (FR-2.6, FR-9.4.1)', () => {
   beforeAll(async () => {
     await fs.mkdir(tmpDir, { recursive: true });
     server = new RunnerServer({
+      keyResolver: testKeyResolver(),
       port: PORT,
       outputDir: path.join(tmpDir, 'output'),
       dataDir: tmpDir,

@@ -69,6 +69,7 @@ import http from 'http';
 import path from 'path';
 import { promises as fs } from 'fs';
 import { RunnerServer } from '../src/server.js';
+import { testKeyResolver } from './helpers/test-key-store.js';
 
 /** The generic answer of an unmatched path: the last lines of the dispatch chain in `start()`. */
 const FALLBACK = JSON.stringify({ error: 'Not found' });
@@ -159,7 +160,7 @@ describe('route inventory (T-203)', () => {
     });
     await new Promise<void>((resolve) => probe.close(() => resolve()));
 
-    runner = new RunnerServer({ port, outputDir, dataDir });
+    runner = new RunnerServer({ keyResolver: testKeyResolver(), port, outputDir, dataDir });
     base = await runner.start();
   }, 30000);
 

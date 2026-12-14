@@ -53,6 +53,7 @@ const BROWSER_TESTS: Record<string, string[]> = {
     'audit-documents-flow',
     'audit-flow-browser',
     'audit-preview-browser',
+    'checkup-e2e-browser',
   ],
   wizard: ['landing-audit-browser'],
 };

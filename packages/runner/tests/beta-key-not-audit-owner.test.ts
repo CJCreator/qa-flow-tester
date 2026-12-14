@@ -14,6 +14,7 @@ import { createHelperAccess } from '../src/helpers/helper-access.js';
 import { HELPER_COOKIE, signHelperSession } from '../src/helpers/helper-session.js';
 import { RunnerServer } from '../src/server.js';
 import { freePort } from './helpers/free-port.js';
+import { testKeyResolver } from './helpers/test-key-store.js';
 
 const KEY = 'beta-key-not-owner-0123456789';
 const HELPER = 'priya@example.com';
@@ -94,6 +95,7 @@ beforeAll(async () => {
     auditOwnerEmails: [OWNER],
   });
   local = new RunnerServer({
+    keyResolver: testKeyResolver(),
     port: localPort,
     outputDir: path.join(scratch, 'local-report'),
     dataDir: path.join(scratch, 'local-data'),

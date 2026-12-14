@@ -14,6 +14,7 @@ import { createAuditCrawlRoutes, getRunningInfo, AUDIT_STOPPED } from '../src/ro
 import { resolveRoute, type Route } from '../src/routes/index.js';
 import { RunnerServer, recoverRunningAudits } from '../src/server.js';
 import { logAuditFailure, formatAuditFailureLog } from '../src/audit-log.js';
+import { testKeyResolver } from './helpers/test-key-store.js';
 
 const VALID_REQUEST: AuditRequest = {
   url: 'https://example.com/',
@@ -116,6 +117,7 @@ describe('RunnerServer startup recovery wiring (T-85)', () => {
     await store.updateVersion(created.auditId, 1, { status: 'running' });
 
     const server = new RunnerServer({
+      keyResolver: testKeyResolver(),
       port: 0,
       host: '127.0.0.1',
       outputDir: path.join(dir, 'report'),

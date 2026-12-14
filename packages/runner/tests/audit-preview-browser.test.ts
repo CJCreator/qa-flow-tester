@@ -14,6 +14,7 @@ import { AuditStore, emptyOverlay, pageContentName, resolveAuditAi, type AIProvi
 import { generatePreview } from '../../core/src/audit/preview/index.js';
 import { auditDocContents, auditDocResult, PATHS } from '../../core/tests/helpers/audit-doc-fixture.js';
 import { RunnerServer } from '../src/server.js';
+import { testKeyResolver } from './helpers/test-key-store.js';
 
 const PORT = 3845;
 const ORIGIN = `http://localhost:${PORT}`;
@@ -82,6 +83,7 @@ async function clickThrough(page: Page, label: string): Promise<void> {
 beforeAll(async () => {
   scratch = await fs.mkdtemp(path.join(os.tmpdir(), 'qa-preview-browser-'));
   server = new RunnerServer({
+    keyResolver: testKeyResolver(),
     port: PORT,
     host: 'localhost',
     outputDir: path.join(scratch, 'report'),

@@ -24,6 +24,7 @@
     "test:browser": "vitest run --project browser",
     "test:all": "vitest run",
     "test:watch": "vitest",
+    "test:coverage": "vitest run --project unit --coverage",
     "test:plugin": "node plugins/repo-orchestrator/scripts/validate.mjs && node --test plugins/repo-orchestrator/test/*.test.mjs",
     "lint": "eslint . --max-warnings 93",
     "format": "prettier --write .",
@@ -36,8 +37,10 @@
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "@types/node": "^22.10.2",
+    "@vitest/coverage-v8": "4.1.12",
     "eslint": "^9.39.5",
     "globals": "^16.5.0",
+    "happy-dom": "21.0.4",
     "prettier": "^3.10.1",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",

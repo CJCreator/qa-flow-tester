@@ -11,6 +11,7 @@ import { createHelperAccess, MIN_SESSION_SECRET_CHARS } from '../src/helpers/hel
 import { HELPER_COOKIE, signHelperSession } from '../src/helpers/helper-session.js';
 import { RunnerServer } from '../src/server.js';
 import { freePort } from './helpers/free-port.js';
+import { testKeyResolver } from './helpers/test-key-store.js';
 
 const entry = (account: string, lastPoll = 0): QueueEntry => ({
   account,
@@ -192,6 +193,7 @@ describe('keep-alive', () => {
     const scratch = await fs.mkdtemp(path.join(os.tmpdir(), 'qa-keepalive-'));
     const port = await freePort();
     const runner = new RunnerServer({
+      keyResolver: testKeyResolver(),
       port,
       outputDir: path.join(scratch, 'report'),
       dataDir: path.join(scratch, 'data'),

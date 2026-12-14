@@ -8,6 +8,7 @@ import http from 'http';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { RunnerServer } from '../src/server.js';
+import { testKeyResolver } from './helpers/test-key-store.js';
 
 const RUNNER_PORT = 3551;
 const BARE_PORT = 3553;
@@ -43,6 +44,7 @@ describe('The runner as the one server', () => {
     await fs.writeFile(path.join(scratch, 'secret.txt'), 'do not serve');
 
     runner = new RunnerServer({
+      keyResolver: testKeyResolver(),
       port: RUNNER_PORT,
       outputDir: path.join(scratch, 'report'),
       dataDir: path.join(scratch, 'data'),
@@ -127,6 +129,7 @@ describe('The runner as the one server', () => {
 
   it('a missing UI build explains itself', async () => {
     const bare = new RunnerServer({
+      keyResolver: testKeyResolver(),
       port: BARE_PORT,
       outputDir: path.join(scratch, 'bare-report'),
       dataDir: path.join(scratch, 'bare-data'),

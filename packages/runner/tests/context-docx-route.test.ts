@@ -7,6 +7,7 @@ import http from 'http';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { RunnerServer } from '../src/server.js';
+import { testKeyResolver } from './helpers/test-key-store.js';
 
 const PORT = 3597;
 const BETA_PORT = 3598;
@@ -164,7 +165,7 @@ describe('POST /api/runner/context/docx', { timeout: 30_000 }, () => {
   let beta: RunnerServer;
 
   beforeAll(async () => {
-    local = new RunnerServer({ port: PORT, outputDir: path.join(scratch, 'out'), dataDir: path.join(scratch, 'data') });
+    local = new RunnerServer({ keyResolver: testKeyResolver(), port: PORT, outputDir: path.join(scratch, 'out'), dataDir: path.join(scratch, 'data') });
     beta = new RunnerServer({
       port: BETA_PORT,
       outputDir: path.join(scratch, 'out-beta'),
