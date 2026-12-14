@@ -64,7 +64,7 @@ describe('RobotsPolicy', () => {
 describe('RobotsPolicy Crawl-delay (REQ-035)', () => {
   afterEach(() => {
     vi.restoreAllMocks();
-    delete process.env.QA_DEBUG;
+    vi.unstubAllEnvs();
   });
 
   it('is undefined when the file sets none', () => {
@@ -102,7 +102,7 @@ describe('RobotsPolicy Crawl-delay (REQ-035)', () => {
   });
 
   it('caps a very long delay at 30 s and logs it', () => {
-    process.env.QA_DEBUG = 'crawl';
+    vi.stubEnv('QA_DEBUG', 'crawl');
     const logs: string[] = [];
     vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => void logs.push(args.join(' ')));
     expect(RobotsPolicy.parse('User-agent: *\nCrawl-delay: 3600\n', UA).crawlDelayMs).toBe(MAX_CRAWL_DELAY_MS);

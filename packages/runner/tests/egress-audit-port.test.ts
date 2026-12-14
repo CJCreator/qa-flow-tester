@@ -2,7 +2,7 @@
  * T-395 follow-up: an audit owner starting a Website Audit on a hosted copy for https://host:8443 gets that
  * port opened in the egress proxy once the start checks pass. Every other port stays refused.
  */
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import http from 'http';
 import net from 'net';
 import os from 'os';
@@ -72,11 +72,9 @@ let server: RunnerServer;
 let port = 0;
 let cookie = '';
 let sink: net.Server;
-let savedBucket: string | undefined;
 
 beforeAll(async () => {
-  savedBucket = process.env.AUDIT_STORE_BUCKET;
-  delete process.env.AUDIT_STORE_BUCKET;
+  vi.stubEnv('AUDIT_STORE_BUCKET', undefined);
   scratch = await fs.mkdtemp(path.join(os.tmpdir(), 'qa-egress-audit-'));
   const dataDir = path.join(scratch, 'data');
   const store = new AuditStore(new LocalAuditStoreBackend(dataDir));
@@ -109,8 +107,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await server?.stop();
   await new Promise<void>((resolve) => sink.close(() => resolve()));
-  if (savedBucket === undefined) delete process.env.AUDIT_STORE_BUCKET;
-  else process.env.AUDIT_STORE_BUCKET = savedBucket;
+  vi.unstubAllEnvs();
   await fs.rm(scratch, { recursive: true, force: true });
 });
 

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
@@ -490,19 +490,12 @@ describe('no secrets in stored audits', () => {
     GEMINI_API_KEY: 'AIzaFAKEkey000000000000000000000000000',
     GOOGLE_ID_TOKEN: 'eyJhbGciOiJSUzI1NiJ9.fakeIdTokenPayload.fakeSig',
   };
-  const saved: Record<string, string | undefined> = {};
 
   beforeEach(() => {
-    for (const [name, value] of Object.entries(SECRETS)) {
-      saved[name] = process.env[name];
-      process.env[name] = value;
-    }
+    for (const [name, value] of Object.entries(SECRETS)) vi.stubEnv(name, value);
   });
   afterEach(() => {
-    for (const name of Object.keys(SECRETS)) {
-      if (saved[name] === undefined) delete process.env[name];
-      else process.env[name] = saved[name];
-    }
+    vi.unstubAllEnvs();
   });
 
   it('keeps none of the seeded secrets after every store method runs', async () => {

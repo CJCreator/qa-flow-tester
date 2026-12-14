@@ -84,6 +84,14 @@ import { lostContactHint } from './lib/lost-contact';
 const POLL_MS = 5000;
 /** The longest wait between those reads; the wait doubles from POLL_MS while nothing new arrives (LAT-9). */
 const POLL_MAX_MS = 30000;
+/**
+ * The runner announces a finished check-up before it saves it to Past check-ups (the AI visual review runs in
+ * between, which can take minutes). The list is read again until it holds the run: first after LISTED_FIRST_MS,
+ * the wait doubling up to LISTED_MAX_MS, at most LISTED_TRIES times (a failed save would never list it).
+ */
+const LISTED_FIRST_MS = 1000;
+const LISTED_MAX_MS = 15000;
+const LISTED_TRIES = 30;
 
 const IN_PROGRESS = new Set(['scanning', 'awaiting-review', 'testing']);
 
@@ -247,6 +255,35 @@ function AppBody() {
     void queryClient.invalidateQueries({ queryKey: queryKeys.waitingPlans, exact: true });
   }, [queryClient]);
 
+  /** Reads Past check-ups again, with a growing wait, until it lists `runId` (see LISTED_FIRST_MS). */
+  const listedWait = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** Goes up with each new wait and on unmount: a read that comes back for an older wait schedules nothing. */
+  const listedGen = useRef(0);
+  const refreshUntilListed = useCallback(
+    (runId: string) => {
+      clearTimeout(listedWait.current);
+      const gen = ++listedGen.current;
+      let tries = 0;
+      const check = async () => {
+        const runs = await queryClient
+          .fetchQuery({ queryKey: queryKeys.runs, queryFn: listRuns, staleTime: 0 })
+          .catch(() => null);
+        tries++;
+        if (gen !== listedGen.current || runs?.some((r) => r.runId === runId) || tries >= LISTED_TRIES) return;
+        listedWait.current = setTimeout(check, Math.min(LISTED_FIRST_MS * 2 ** tries, LISTED_MAX_MS));
+      };
+      listedWait.current = setTimeout(check, LISTED_FIRST_MS);
+    },
+    [queryClient]
+  );
+  useEffect(
+    () => () => {
+      listedGen.current++;
+      clearTimeout(listedWait.current);
+    },
+    []
+  );
+
   /**
    * Reads the runner's state. On the check-up's own addresses the runner's phase wins: when the
    * check-up has moved on, the address is replaced with the right one. Anywhere else the phase never
@@ -390,6 +427,7 @@ function AppBody() {
             break;
           case 'refresh-recent':
             refreshRecent();
+            if (effect.until) refreshUntilListed(effect.until);
             break;
           case 'count-completed':
             sendCounterEvent(COUNTER_EVENTS.completedCheckup);
@@ -400,7 +438,7 @@ function AppBody() {
         }
       }
     },
-    [reconcile, refreshRecent, queryClient]
+    [reconcile, refreshRecent, refreshUntilListed, queryClient]
   );
 
   const onEvent = useCallback(

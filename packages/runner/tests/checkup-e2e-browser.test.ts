@@ -7,7 +7,7 @@
  * It checks that the run ends, the report exists and matches the past-runs summary, the stamp is one of the two the
  * verdict allows, and every evidence file the report and the stream point at answers 200.
  */
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -52,7 +52,6 @@ let site: http.Server;
 let server: RunnerServer;
 let scratch: string;
 let outputDir: string;
-const savedAdc = process.env.GOOGLE_APPLICATION_CREDENTIALS;
 
 function request(method: string, p: string, body?: unknown): Promise<{ status: number; text: string; json: any }> {
   return new Promise((resolve, reject) => {
@@ -162,7 +161,7 @@ beforeAll(async () => {
   await new Promise<void>((r) => site.listen(sitePort, '127.0.0.1', r));
 
   // Hermetic: no gcloud ADC either, so nothing on this machine turns the AI on.
-  process.env.GOOGLE_APPLICATION_CREDENTIALS = path.join(os.tmpdir(), 'qa-no-such-adc.json');
+  vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', path.join(os.tmpdir(), 'qa-no-such-adc.json'));
   scratch = await fs.mkdtemp(path.join(os.tmpdir(), 'qa-checkup-e2e-'));
   outputDir = path.join(scratch, 'report');
   server = new RunnerServer({
@@ -180,8 +179,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await server?.stop();
   await new Promise<void>((r) => (site ? site.close(() => r()) : r()));
-  if (savedAdc === undefined) delete process.env.GOOGLE_APPLICATION_CREDENTIALS;
-  else process.env.GOOGLE_APPLICATION_CREDENTIALS = savedAdc;
+  vi.unstubAllEnvs();
   if (scratch) await fs.rm(scratch, { recursive: true, force: true });
 });
 

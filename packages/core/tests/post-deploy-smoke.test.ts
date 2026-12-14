@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import fs from 'node:fs';
@@ -111,14 +111,27 @@ describe('post-deploy smoke', () => {
   });
 
   it('honours the total time budget', async () => {
+    let rootReached!: () => void;
+    const onRoot = new Promise<void>((resolve) => {
+      rootReached = resolve;
+    });
     const url = await start((u, res) => {
       if (u === '/healthz') return ok(res);
+      if (u === '/') rootReached();
       // everything else hangs
     });
-    const t = Date.now();
-    const r = await runPostDeploySmoke({ targetUrl: url, totalBudgetMs: 300, requestTimeoutMs: 5000 });
-    expect(Date.now() - t).toBeLessThan(3000);
-    expect(r.notChecked.some((l) => l.includes('time budget'))).toBe(true);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      const t = Date.now();
+      const pending = runPostDeploySmoke({ targetUrl: url, totalBudgetMs: 300, requestTimeoutMs: 5000 });
+      await onRoot;
+      await vi.advanceTimersByTimeAsync(300);
+      const r = await pending;
+      expect(Date.now() - t).toBeLessThan(3000);
+      expect(r.notChecked.some((l) => l.includes('time budget'))).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('asks for confirmation before reading a live address, and sends nothing', async () => {

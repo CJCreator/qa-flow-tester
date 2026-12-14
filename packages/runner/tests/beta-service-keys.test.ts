@@ -31,13 +31,11 @@ function inSession<T>(sessionId: string, fn: () => Promise<T>): Promise<T> {
 }
 
 describe('SessionKeyResolver service keys (beta)', () => {
-  let savedEnv: string | undefined;
   let writes: ReturnType<typeof vi.fn>[];
   let keychain: ReturnType<typeof vi.spyOn>[];
 
   beforeEach(() => {
-    savedEnv = process.env.PAGESPEED_API_KEY;
-    process.env.PAGESPEED_API_KEY = 'owner-pagespeed-key-from-env';
+    vi.stubEnv('PAGESPEED_API_KEY', 'owner-pagespeed-key-from-env');
     writes = [
       vi.spyOn(fs, 'writeFile'),
       vi.spyOn(fs, 'rename'),
@@ -49,8 +47,7 @@ describe('SessionKeyResolver service keys (beta)', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-    if (savedEnv === undefined) delete process.env.PAGESPEED_API_KEY;
-    else process.env.PAGESPEED_API_KEY = savedEnv;
+    vi.unstubAllEnvs();
   });
 
   const expectNothingWritten = () => {

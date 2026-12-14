@@ -3,7 +3,7 @@
  * audit handlers. A key holder who is also a Helper sees only the audits given to them and no Shared Link ids;
  * an AUDIT_OWNER_EMAILS sign-in still sees everything. A copy that is not beta keeps the key as the owner.
  */
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import http from 'http';
 import os from 'os';
 import path from 'path';
@@ -65,11 +65,9 @@ let auditB: string;
 let linkId: string;
 let helperCookie: string;
 let ownerCookie: string;
-let savedBucket: string | undefined;
 
 beforeAll(async () => {
-  savedBucket = process.env.AUDIT_STORE_BUCKET;
-  delete process.env.AUDIT_STORE_BUCKET;
+  vi.stubEnv('AUDIT_STORE_BUCKET', undefined);
   scratch = await fs.mkdtemp(path.join(os.tmpdir(), 'qa-beta-key-owner-'));
   const dataDir = path.join(scratch, 'data');
   const store = new AuditStore(new LocalAuditStoreBackend(dataDir));
@@ -108,8 +106,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await beta?.stop();
   await local?.stop();
-  if (savedBucket === undefined) delete process.env.AUDIT_STORE_BUCKET;
-  else process.env.AUDIT_STORE_BUCKET = savedBucket;
+  vi.unstubAllEnvs();
   await fs.rm(scratch, { recursive: true, force: true });
 });
 

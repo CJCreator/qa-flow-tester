@@ -5,7 +5,7 @@
  * crawl, a sign-in, an AI request or a test run (no Chromium), so routes whose success runs in the background
  * (replan, add-page, add-sign-in, include-host) and approve are covered through their refusals only.
  */
-import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import http from 'http';
 import os from 'os';
 import path from 'path';
@@ -31,7 +31,6 @@ class NoKeysResolver extends KeyResolver {
     return {};
   }
 }
-const savedAdc = process.env.GOOGLE_APPLICATION_CREDENTIALS;
 
 interface Answer {
   status: number;
@@ -182,7 +181,7 @@ let server: RunnerServer;
 beforeAll(async () => {
   port = await freePort();
   // Hermetic: no gcloud ADC either.
-  process.env.GOOGLE_APPLICATION_CREDENTIALS = path.join(os.tmpdir(), 'qa-no-such-adc.json');
+  vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', path.join(os.tmpdir(), 'qa-no-such-adc.json'));
   scratch = await fs.mkdtemp(path.join(os.tmpdir(), 'qa-plan-routes-http-'));
   server = new RunnerServer({
     port,
@@ -196,8 +195,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await server?.stop();
-  if (savedAdc === undefined) delete process.env.GOOGLE_APPLICATION_CREDENTIALS;
-  else process.env.GOOGLE_APPLICATION_CREDENTIALS = savedAdc;
+  vi.unstubAllEnvs();
   if (scratch) await fs.rm(scratch, { recursive: true, force: true });
 });
 

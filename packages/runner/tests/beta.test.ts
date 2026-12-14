@@ -102,7 +102,7 @@ describe('A runner shared as a beta', () => {
   let server: RunnerServer;
 
   beforeAll(async () => {
-    process.env.OPENROUTER_API_KEY = 'owner-env-key';
+    vi.stubEnv('OPENROUTER_API_KEY', 'owner-env-key');
     server = new RunnerServer({
       port: PORT,
       outputDir: path.join(scratch, 'report'),
@@ -114,7 +114,7 @@ describe('A runner shared as a beta', () => {
   });
 
   afterAll(async () => {
-    delete process.env.OPENROUTER_API_KEY;
+    vi.unstubAllEnvs();
     await server?.stop();
     await fs.rm(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   });

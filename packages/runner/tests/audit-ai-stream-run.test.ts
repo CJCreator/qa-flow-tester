@@ -89,7 +89,12 @@ describe('T-429: the AI works during the crawl', () => {
       const page = { url: () => 'https://example.com/' } as unknown as Page;
       await opts.onRenderedPage!(page, { urlPath: '/', title: 'Home', depth: 0, links: [] }, undefined as never);
       // The crawl goes on (another page loading) while the AI is asked about the first one.
-      for (let i = 0; i < 100 && ask.mock.calls.length === 0; i++) await new Promise((r) => setTimeout(r, 10));
+      await vi.waitFor(
+        () => {
+          if (ask.mock.calls.length === 0) throw new Error('the AI was not asked about the first page in time');
+        },
+        { timeout: 1000, interval: 10 }
+      );
       events.push('crawl-ended');
       const result: AuditCrawlResult = {
         startUrl: REQUEST.url,
@@ -145,7 +150,12 @@ describe('T-429: the AI works during the crawl', () => {
     });
     expect(res.status).toBe(202);
     const { auditId } = (await res.json()) as { auditId: string };
-    for (let i = 0; i < 300 && !runs.get(auditId)?.finished; i++) await new Promise((r) => setTimeout(r, 10));
+    await vi.waitFor(
+      () => {
+        if (!runs.get(auditId)?.finished) throw new Error('the audit run did not finish in time');
+      },
+      { timeout: 3000, interval: 10 }
+    );
 
     expect(events.indexOf('ai-request')).toBeGreaterThan(-1);
     expect(events.indexOf('ai-request')).toBeLessThan(events.indexOf('crawl-ended'));

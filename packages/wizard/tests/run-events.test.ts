@@ -135,6 +135,8 @@ describe('runEventStep', () => {
     expect(s.status?.(scanning)).toMatchObject({ phase: 'done', isRunning: false, reportRunId: 'run-1' });
     expect(kinds(s)).toEqual(['count-completed', 'refresh-recent', 'navigate']);
     expect(navigates(s)).toEqual(['/reports/run-1']);
+    // The run is saved to Past check-ups after this event: the list is read again until it holds run-1.
+    expect(s.effects).toContainEqual({ kind: 'refresh-recent', until: 'run-1' });
   });
 
   it('RUN_COMPLETED replayed: the feed changes, nothing else', () => {

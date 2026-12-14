@@ -387,7 +387,12 @@ describe('PDF concurrency limit', () => {
   }
 
   const until = async (ok: () => boolean) => {
-    for (let i = 0; i < 200 && !ok(); i++) await new Promise((r) => setTimeout(r, 10));
+    await vi.waitFor(
+      () => {
+        if (!ok()) throw new Error('the condition was not met in time');
+      },
+      { timeout: 2000, interval: 10 }
+    );
     expect(ok()).toBe(true);
   };
 

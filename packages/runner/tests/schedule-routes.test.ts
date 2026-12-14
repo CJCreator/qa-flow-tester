@@ -171,7 +171,7 @@ describe('the tick with SCHEDULER_SERVICE_ACCOUNT unset', () => {
   const PORT = 3762;
   let server: RunnerServer;
   beforeAll(async () => {
-    delete process.env.SCHEDULER_SERVICE_ACCOUNT;
+    vi.stubEnv('SCHEDULER_SERVICE_ACCOUNT', undefined);
     server = new RunnerServer({
       keyResolver: testKeyResolver(),
       port: PORT,
@@ -182,6 +182,7 @@ describe('the tick with SCHEDULER_SERVICE_ACCOUNT unset', () => {
     await server.start();
   });
   afterAll(async () => {
+    vi.unstubAllEnvs();
     await server.stop();
   });
 

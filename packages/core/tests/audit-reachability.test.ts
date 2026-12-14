@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { checkAuditAddress } from '../src/audit/crawl/reachability.js';
 import type { NetDeps, PinnedRequest, RawResponse } from '../src/safe-net.js';
 
@@ -159,23 +159,37 @@ describe('checkAuditAddress', () => {
   });
 
   it('reports a host that does not answer within the timeout as unreachable (AC-2)', async () => {
-    const net = fake({ 'slow.test': PUBLIC }, { 'https://slow.test/': () => new Promise<RawResponse>(() => {}) });
-    const started = Date.now();
-    const res = await checkAuditAddress('https://slow.test/', { netDeps: net.deps, timeoutMs: 50 });
-    expect(res).toEqual({ ok: false, code: 'ERR_UNREACHABLE', reason: 'The site did not answer in time.' });
-    expect(Date.now() - started).toBeLessThan(2000);
+    vi.useFakeTimers();
+    try {
+      const net = fake({ 'slow.test': PUBLIC }, { 'https://slow.test/': () => new Promise<RawResponse>(() => {}) });
+      const started = Date.now();
+      const pending = checkAuditAddress('https://slow.test/', { netDeps: net.deps, timeoutMs: 50 });
+      await vi.advanceTimersByTimeAsync(50);
+      const res = await pending;
+      expect(res).toEqual({ ok: false, code: 'ERR_UNREACHABLE', reason: 'The site did not answer in time.' });
+      expect(Date.now() - started).toBeLessThan(2000);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('a slow DNS lookup counts against the same timeout', async () => {
-    const deps: NetDeps = {
-      lookup: () => new Promise<string[]>(() => {}),
-      connect: async () => ok(),
-    };
-    expect(await checkAuditAddress('https://slow-dns.test/', { netDeps: deps, timeoutMs: 50 })).toEqual({
-      ok: false,
-      code: 'ERR_UNREACHABLE',
-      reason: 'The site did not answer in time.',
-    });
+    vi.useFakeTimers();
+    try {
+      const deps: NetDeps = {
+        lookup: () => new Promise<string[]>(() => {}),
+        connect: async () => ok(),
+      };
+      const pending = checkAuditAddress('https://slow-dns.test/', { netDeps: deps, timeoutMs: 50 });
+      await vi.advanceTimersByTimeAsync(50);
+      expect(await pending).toEqual({
+        ok: false,
+        code: 'ERR_UNREACHABLE',
+        reason: 'The site did not answer in time.',
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('passes the time left as the per-hop connect timeout', async () => {
