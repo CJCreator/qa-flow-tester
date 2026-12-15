@@ -171,7 +171,7 @@ export function plainFailure(error: unknown, mode: RunMode): string {
     case 'stopped':
       return 'The check-up was stopped.';
     default:
-      return 'Something went wrong and the check-up stopped before it finished. Try again. If it happens again, ask whoever set up this tool to look at its terminal for details.';
+      return 'Something went wrong and the check-up stopped before it finished. Wait a minute and try again. If it stops again, check that the site opens in your browser.';
   }
 }
 
