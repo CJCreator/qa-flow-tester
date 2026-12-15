@@ -27,6 +27,8 @@ import {
   type ProposalInputs,
   type RecommendationEdit,
   type SectionEdit,
+  CONTROL_RANGES,
+  SPACE_OR_CONTROL,
 } from '@qa/types';
 import { highestScale, ROADMAP_PHASE } from './roadmap.js';
 
@@ -65,8 +67,7 @@ export type AuditEditsCheck = { ok: true; value: AuditEditsPatch } | { ok: false
 type Obj = Record<string, unknown>;
 
 /** Control characters other than tab, line feed and carriage return. */
-// eslint-disable-next-line no-control-regex
-export const BAD_CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
+export const BAD_CONTROL = new RegExp(`[${CONTROL_RANGES.invisibleText}]`);
 
 function textProblem(value: unknown, max: number, allowEmpty: boolean): string | undefined {
   if (typeof value !== 'string') return 'must be text.';
@@ -87,8 +88,7 @@ export function editPathProblem(value: unknown): string | undefined {
   if (value.length > MAX_EDIT_PATH_CHARS) return `is longer than ${MAX_EDIT_PATH_CHARS} characters.`;
   if (!value.startsWith('/') || value.startsWith('//'))
     return 'must be a path on the site starting with /, such as /about.';
-  // eslint-disable-next-line no-control-regex
-  if (/[\s\u0000-\u001f\u007f-\u009f]/.test(value)) return 'must not contain spaces or invisible characters.';
+  if (SPACE_OR_CONTROL.test(value)) return 'must not contain spaces or invisible characters.';
   if (value.includes('\\')) return 'must use / and not \\.';
   if (value.includes('#')) return 'must not contain #.';
   return undefined;

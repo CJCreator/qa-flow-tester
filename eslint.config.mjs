@@ -33,7 +33,7 @@ export default [
     languageOptions: { globals: globals.node },
     linterOptions: { reportUnusedDisableDirectives: 'warn' },
     rules: {
-      // 112 uses, mostly specs and parsing of untyped input; warn, do not block.
+      // Warn, do not block. The number of warnings is capped by the `lint` script's --max-warnings in package.json.
       '@typescript-eslint/no-explicit-any': 'warn',
       // Underscore-prefixed names are intentionally unused.
       '@typescript-eslint/no-unused-vars': [

@@ -8,7 +8,6 @@ import {
   listCommitFiles,
   parseArgs,
   parseGitleaksAllowlistPaths,
-  // @ts-expect-error plain .mjs script without type declarations
 } from '../../../scripts/scan-commit-secrets.mjs';
 
 const ROOT = path.resolve(__dirname, '../../..');

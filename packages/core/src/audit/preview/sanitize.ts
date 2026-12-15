@@ -9,7 +9,7 @@
  */
 import { createHash } from 'crypto';
 import type { DocumentLanguage } from '@qa/types';
-import { DOCUMENT_LANGUAGE_INFO } from '@qa/types';
+import { CONTROL_RANGES, DOCUMENT_LANGUAGE_INFO } from '@qa/types';
 import { escapeHtml } from '../../html-escape.js';
 
 // ---------------------------------------------------------------------------------------------------
@@ -243,8 +243,11 @@ export function decodeEntities(s: string): string {
   });
 }
 
-// eslint-disable-next-line no-control-regex
-const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
+const CONTROL = new RegExp(`[${CONTROL_RANGES.invisibleText}]`, 'g');
+/** C0 controls and spaces at either end of a link target. */
+const EDGE_CONTROL_OR_SPACE = new RegExp(`^[${CONTROL_RANGES.c0AndSpace}]+|[${CONTROL_RANGES.c0AndSpace}]+$`, 'g');
+/** Backslash, angle brackets, braces, @, C0 and DEL, or a comment start: none may appear in a CSS value. */
+const UNSAFE_CSS_VALUE = new RegExp(`[\\\\<>{}@${CONTROL_RANGES.c0AndDel}]|/\\*`);
 
 // ---------------------------------------------------------------------------------------------------
 // Elements and attributes
@@ -395,8 +398,7 @@ function plainText(value: string): string | null {
 /** A link target: an absolute http(s), mailto: or tel: address, or '#id'. Anything else is null. */
 export function cleanHref(value: string, siteUrl: string): string | null {
   // As the URL parser does: leading/trailing C0 controls and spaces go, tabs and newlines anywhere go.
-  // eslint-disable-next-line no-control-regex
-  const v = value.replace(/^[\u0000- ]+|[\u0000- ]+$/g, '').replace(/[\t\n\r]/g, '');
+  const v = value.replace(EDGE_CONTROL_OR_SPACE, '').replace(/[\t\n\r]/g, '');
   if (v === '') return null;
   if (v.startsWith('#')) {
     const id = v.slice(1);
@@ -509,8 +511,7 @@ function cleanDeclaration(decl: string): string | null {
     .trim();
   if (!/^-?[a-z][a-z-]{0,40}$/.test(prop) || BAD_CSS_PROPS.has(prop)) return null;
   if (value === '' || value.length > 500) return null;
-  // eslint-disable-next-line no-control-regex
-  if (/[\\<>{}@\u0000-\u001f\u007f]|\/\*/.test(value)) return null;
+  if (UNSAFE_CSS_VALUE.test(value)) return null;
   const squashed = value.toLowerCase().replace(/\s+/g, '');
   if (BAD_CSS_VALUE.test(squashed)) return null;
   // Nothing may be pinned over the page frame's note.
