@@ -10,7 +10,6 @@ import {
   resolveOrigin,
   siteOrigin,
   TEMPLATED,
-  // @ts-expect-error plain .mjs script without type declarations
 } from '../../../scripts/site-output.mjs';
 
 const exitCodeAtImport = process.exitCode;

@@ -7,7 +7,6 @@ import {
   AI_KEY_PATTERNS,
   findKeyPatterns,
   scanDir,
-  // @ts-expect-error plain .mjs script without type declarations
 } from '../../../scripts/scan-build-secrets.mjs';
 
 const SCRIPT = path.resolve(__dirname, '../../../scripts/scan-build-secrets.mjs');

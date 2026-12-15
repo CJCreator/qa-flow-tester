@@ -67,15 +67,13 @@ function defaultConnect(req: PinnedRequest): Promise<RawResponse> {
     const secure = req.url.protocol === 'https:';
     const mod = secure ? https : http;
     let settled = false;
-    // eslint-disable-next-line prefer-const
-    let timer: NodeJS.Timeout | undefined;
-    // eslint-disable-next-line prefer-const -- assigned after `done` closes over it
-    let onAbort: (() => void) | undefined;
+    // Filled in below; `done` reads them at settle time, so they live on one object rather than `let` bindings.
+    const handles: { timer?: NodeJS.Timeout; onAbort?: () => void } = {};
     const done = (fn: () => void) => {
       if (settled) return;
       settled = true;
-      if (timer) clearTimeout(timer);
-      if (onAbort) req.signal?.removeEventListener('abort', onAbort);
+      if (handles.timer) clearTimeout(handles.timer);
+      if (handles.onAbort) req.signal?.removeEventListener('abort', handles.onAbort);
       fn();
     };
     const request = mod.request(
@@ -110,15 +108,15 @@ function defaultConnect(req: PinnedRequest): Promise<RawResponse> {
         res.on('error', (err) => done(() => reject(err)));
       }
     );
-    timer = setTimeout(() => {
+    handles.timer = setTimeout(() => {
       request.destroy();
       done(() => reject(new Error('timeout')));
     }, req.timeoutMs);
-    onAbort = () => {
+    handles.onAbort = () => {
       request.destroy();
       done(() => reject(abortError()));
     };
-    req.signal?.addEventListener('abort', onAbort, { once: true });
+    req.signal?.addEventListener('abort', handles.onAbort, { once: true });
     request.on('error', (err) => done(() => reject(err)));
     request.end();
   });

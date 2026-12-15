@@ -388,15 +388,15 @@ describe('REQ-033 AC-1/AC-2: a Helper over HTTP with a test-signed token', () =>
       };
     };
     // The grant source is the runner's own audit store, reached after the server exists.
-    // eslint-disable-next-line prefer-const -- read by the closure below before it is assigned
-    let server!: RunnerServer;
+    const runner: { server?: RunnerServer } = {};
     const access = createHelperAccess({
       projectId: PROJECT,
       accessToken: ACCESS,
       fetch: fakeKeys,
-      store: { grantsFor: (email) => server.auditWiring.store.grantsFor(email) },
+      store: { grantsFor: (email) => runner.server!.auditWiring.store.grantsFor(email) },
     });
-    server = await start(newRunner(PORT_HELPER, scratch, { helperAccess: access }));
+    runner.server = await start(newRunner(PORT_HELPER, scratch, { helperAccess: access }));
+    const server = runner.server;
     const { store } = server.auditWiring;
     const auditA = await seedDone(store, 'https://a.example/');
     const auditB = await seedDone(store, 'https://b.example/');
