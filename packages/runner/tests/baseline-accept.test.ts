@@ -73,7 +73,12 @@ describe('POST /api/runner/baselines/accept', () => {
     await fs.mkdir(path.join(outputDir, 'runs', 'run-1', 'evidence'), { recursive: true });
     await fs.writeFile(path.join(outputDir, 'auth', 'admin.json'), '{"cookies":"secret"}');
     await fs.writeFile(path.join(outputDir, 'runs', 'run-1', 'evidence', 'shot.png'), 'png');
-    server = new RunnerServer({ keyResolver: testKeyResolver(), port: PORT, outputDir, dataDir: path.join(scratch, 'data') });
+    server = new RunnerServer({
+      keyResolver: testKeyResolver(),
+      port: PORT,
+      outputDir,
+      dataDir: path.join(scratch, 'data'),
+    });
     await server.start();
   });
 

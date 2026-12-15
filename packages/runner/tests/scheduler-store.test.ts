@@ -151,7 +151,8 @@ describe('Schedules in a local file', () => {
 
   it('a server without a bucket keeps schedules in the file, across a second server on the same dataDir', async () => {
     const dataDir = path.join(dir, 'data');
-    const make = (port: number) => new RunnerServer({ keyResolver: testKeyResolver(), port, outputDir: path.join(dir, 'report'), dataDir });
+    const make = (port: number) =>
+      new RunnerServer({ keyResolver: testKeyResolver(), port, outputDir: path.join(dir, 'report'), dataDir });
     const a = make(3743);
     const baseA = await a.start();
     let id: string;

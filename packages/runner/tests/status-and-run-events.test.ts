@@ -42,7 +42,13 @@ describe('status reads and run events (S11, M6)', () => {
 
   beforeAll(async () => {
     await fs.rm(scratch, { recursive: true, force: true });
-    server = new RunnerServer({ keyResolver: testKeyResolver(), port: PORT, outputDir: path.join(scratch, 'report'), dataDir, accessToken: KEY });
+    server = new RunnerServer({
+      keyResolver: testKeyResolver(),
+      port: PORT,
+      outputDir: path.join(scratch, 'report'),
+      dataDir,
+      accessToken: KEY,
+    });
     await server.start();
     session = (server as unknown as { session: CheckupSession }).session;
   });

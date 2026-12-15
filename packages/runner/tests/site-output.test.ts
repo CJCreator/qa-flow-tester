@@ -4,13 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import {
-  fillOrigin,
-  inPlaceDir,
-  resolveOrigin,
-  siteOrigin,
-  TEMPLATED,
-} from '../../../scripts/site-output.mjs';
+import { fillOrigin, inPlaceDir, resolveOrigin, siteOrigin, TEMPLATED } from '../../../scripts/site-output.mjs';
 
 const exitCodeAtImport = process.exitCode;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));

@@ -8,14 +8,7 @@ import fc from 'fast-check';
 import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
-import type {
-  DiscoveryDraft,
-  ReleaseReport,
-  RunnerPhase,
-  RunStartBody,
-  RunSummary,
-  TestCase,
-} from '@qa/types';
+import type { DiscoveryDraft, ReleaseReport, RunnerPhase, RunStartBody, RunSummary, TestCase } from '@qa/types';
 import { DiscoveryAgent, FlowTestOrchestrator, type OrchestratorEvent } from '@qa/core';
 import { createCheckupRun, type RunAuthorization } from '../src/session/checkup-run.js';
 import { createCheckupSession } from '../src/session/checkup-session.js';
@@ -114,14 +107,7 @@ describe('Check-up run lifecycle properties', () => {
     }
 
     const kindArb = fc.constantFrom<RunKind>('checkup', 'benchmark', 'audit');
-    const phaseArb = fc.constantFrom<RunnerPhase>(
-      'idle',
-      'scanning',
-      'awaiting-review',
-      'testing',
-      'done',
-      'failed'
-    );
+    const phaseArb = fc.constantFrom<RunnerPhase>('idle', 'scanning', 'awaiting-review', 'testing', 'done', 'failed');
 
     const beginCmd = fc.tuple(fc.string({ minLength: 1, maxLength: 10 }), kindArb).map(([id, kind]) => ({
       check: () => true,
@@ -196,7 +182,9 @@ describe('Check-up run lifecycle properties', () => {
           const dir = await fs.mkdtemp(path.join(root, 'stop-'));
           const session = createCheckupSession({ outputDir: dir, dataDir: dir });
           let gate!: () => void;
-          const prepGate = new Promise<void>((r) => { gate = r; });
+          const prepGate = new Promise<void>((r) => {
+            gate = r;
+          });
           const run = createCheckupRun(session, { siteDir: () => dir, prepareAI: async () => (await prepGate, {}) });
           vi.spyOn(FlowTestOrchestrator.prototype, 'run').mockImplementation(async (opts) => {
             if (initialTarget === 'failed') throw new Error('boom');
@@ -208,8 +196,14 @@ describe('Check-up run lifecycle properties', () => {
           });
           if (initialTarget === 'awaiting-review' || initialTarget === 'idle') {
             await run.start({ body: REVIEW_BODY, authorization: AUTH });
-            if (initialTarget === 'idle') { const p = run.stop(); gate(); await p; }
-            else { gate(); await run.waitFor(2_000); }
+            if (initialTarget === 'idle') {
+              const p = run.stop();
+              gate();
+              await p;
+            } else {
+              gate();
+              await run.waitFor(2_000);
+            }
           } else {
             gate();
             await run.start({ body: SPEC_BODY, authorization: AUTH });
@@ -221,8 +215,12 @@ describe('Check-up run lifecycle properties', () => {
             const snap = { err: session.report.error(), last: session.report.last };
             const res = await run.stop(opts);
             if (expectedPhase === 'awaiting-review') {
-              if (opts.discard) { expect(res.aborted).toBe(true); expectedPhase = 'idle'; }
-              else { expect(res).toEqual({ aborted: false, planKept: true }); }
+              if (opts.discard) {
+                expect(res.aborted).toBe(true);
+                expectedPhase = 'idle';
+              } else {
+                expect(res).toEqual({ aborted: false, planKept: true });
+              }
             } else {
               expect(res).toEqual({ aborted: false });
               expect(session.report.error()).toEqual(snap.err);
@@ -254,8 +252,12 @@ describe('Check-up run lifecycle properties', () => {
           let resolveSecond: ((r: ReleaseReport) => void) | undefined;
           let onEntered!: () => void;
           let onEntered2!: () => void;
-          const entered = new Promise<void>((r) => { onEntered = r; });
-          const entered2 = new Promise<void>((r) => { onEntered2 = r; });
+          const entered = new Promise<void>((r) => {
+            onEntered = r;
+          });
+          const entered2 = new Promise<void>((r) => {
+            onEntered2 = r;
+          });
           let emitLate: ((e: OrchestratorEvent) => void) | undefined;
           let callIdx = 0;
 
@@ -264,10 +266,15 @@ describe('Check-up run lifecycle properties', () => {
             if (callIdx === 1) {
               emitLate = opts.onEvent;
               onEntered();
-              return new Promise<ReleaseReport>((res, rej) => { resolveLate = res; rejectFn = rej; });
+              return new Promise<ReleaseReport>((res, rej) => {
+                resolveLate = res;
+                rejectFn = rej;
+              });
             }
             onEntered2();
-            return new Promise<ReleaseReport>((res) => { resolveSecond = res; });
+            return new Promise<ReleaseReport>((res) => {
+              resolveSecond = res;
+            });
           });
 
           const first = await run.start({ body: SPEC_BODY, authorization: AUTH });
@@ -275,7 +282,8 @@ describe('Check-up run lifecycle properties', () => {
           const gen1 = session.run.generation;
           if (action === 'stop') {
             const stopping = run.stop();
-            if (rejectLate) rejectFn(new Error('late error')); else resolveLate(makeReport(first.runId));
+            if (rejectLate) rejectFn(new Error('late error'));
+            else resolveLate(makeReport(first.runId));
             await stopping;
             expect(session.run.phase).toBe('idle');
           } else {
@@ -288,7 +296,11 @@ describe('Check-up run lifecycle properties', () => {
           expect(session.run.phase).toBe(expectedPhase);
           expect(session.run.isRunning).toBe(false);
           const logBefore = session.events.log.length;
-          emitLate?.({ type: 'RUN_COMPLETED', runId: first.runId, report: makeReport(first.runId) } as unknown as OrchestratorEvent);
+          emitLate?.({
+            type: 'RUN_COMPLETED',
+            runId: first.runId,
+            report: makeReport(first.runId),
+          } as unknown as OrchestratorEvent);
           expect(session.run.isRunning).toBe(false);
           expect(session.run.phase).toBe(expectedPhase);
           if (action === 'stop') expect(session.events.log.length).toBe(logBefore);

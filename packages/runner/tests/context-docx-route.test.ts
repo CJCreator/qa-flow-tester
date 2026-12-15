@@ -165,7 +165,12 @@ describe('POST /api/runner/context/docx', { timeout: 30_000 }, () => {
   let beta: RunnerServer;
 
   beforeAll(async () => {
-    local = new RunnerServer({ keyResolver: testKeyResolver(), port: PORT, outputDir: path.join(scratch, 'out'), dataDir: path.join(scratch, 'data') });
+    local = new RunnerServer({
+      keyResolver: testKeyResolver(),
+      port: PORT,
+      outputDir: path.join(scratch, 'out'),
+      dataDir: path.join(scratch, 'data'),
+    });
     beta = new RunnerServer({
       port: BETA_PORT,
       outputDir: path.join(scratch, 'out-beta'),

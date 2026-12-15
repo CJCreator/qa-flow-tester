@@ -65,7 +65,9 @@ function request(method: string, p: string, body?: unknown): Promise<{ status: n
         agent: false,
         headers: {
           'x-qa-access': ACCESS,
-          ...(payload ? { 'content-type': 'application/json', 'content-length': String(Buffer.byteLength(payload)) } : {}),
+          ...(payload
+            ? { 'content-type': 'application/json', 'content-length': String(Buffer.byteLength(payload)) }
+            : {}),
         },
       },
       (res) => {
@@ -95,7 +97,13 @@ function openStream(): { ready: Promise<void>; events: Promise<Array<Record<stri
   const events = new Promise<Array<Record<string, any>>>((resolve, reject) => {
     const seen: Array<Record<string, any>> = [];
     const req = http.request(
-      { host: 'localhost', port: runnerPort, path: '/api/runner/stream', agent: false, headers: { 'x-qa-access': ACCESS } },
+      {
+        host: 'localhost',
+        port: runnerPort,
+        path: '/api/runner/stream',
+        agent: false,
+        headers: { 'x-qa-access': ACCESS },
+      },
       (res) => {
         if (res.statusCode !== 200) return reject(new Error(`stream answered ${res.statusCode}`));
         let buffer = '';
@@ -122,7 +130,9 @@ function openStream(): { ready: Promise<void>; events: Promise<Array<Record<stri
             }
           }
         });
-        res.on('end', () => reject(new Error(`stream ended before the run did: ${seen.map((e) => e.type).join(', ')}`)));
+        res.on('end', () =>
+          reject(new Error(`stream ended before the run did: ${seen.map((e) => e.type).join(', ')}`))
+        );
       }
     );
     req.on('error', (err) => {

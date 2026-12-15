@@ -108,10 +108,10 @@ function scanRepo(): { scanned: number; offending: Construction[] } {
 describe('tests never read the OS keychain', () => {
   it('finds the constructions it is looking for', () => {
     const sample = [
-      "new RunnerServer({ port, dataDir })",
-      "new RunnerServer({ port, keyResolver: testKeyResolver() })",
-      "new RunnerServer({ port, beta: true })",
-      "new RunnerServer({ port, beta: false })",
+      'new RunnerServer({ port, dataDir })',
+      'new RunnerServer({ port, keyResolver: testKeyResolver() })',
+      'new RunnerServer({ port, beta: true })',
+      'new RunnerServer({ port, beta: false })',
       'new KeyResolver(dir)',
       'new KeyResolver(dir, undefined, { keyDir })',
       'new KeyResolver(dir, store)',

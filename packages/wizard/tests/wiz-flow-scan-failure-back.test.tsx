@@ -46,9 +46,9 @@ describe('Scan: a Check-up that stopped', () => {
       () => shows('The check-up of shop.example.com stopped'),
       () => `the stopped heading. Calls:\n${runner.paths()}`
     );
-    expect(shows('Your site couldn’t be reached. Make sure it’s running and the address is right, then try again.')).toBe(
-      true
-    );
+    expect(
+      shows('Your site couldn’t be reached. Make sure it’s running and the address is right, then try again.')
+    ).toBe(true);
     expect(shows('net::')).toBe(false);
     expect(shows('ERR_NAME_NOT_RESOLVED')).toBe(false);
 

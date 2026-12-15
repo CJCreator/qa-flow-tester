@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { debugEnabled, debugLog } from '../src/debug-log.js';
 
 describe('debug-log: debugEnabled', () => {
-
   afterEach(() => {
     vi.unstubAllEnvs();
   });

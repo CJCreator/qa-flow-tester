@@ -3,11 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {
-  AI_KEY_PATTERNS,
-  findKeyPatterns,
-  scanDir,
-} from '../../../scripts/scan-build-secrets.mjs';
+import { AI_KEY_PATTERNS, findKeyPatterns, scanDir } from '../../../scripts/scan-build-secrets.mjs';
 
 const SCRIPT = path.resolve(__dirname, '../../../scripts/scan-build-secrets.mjs');
 
