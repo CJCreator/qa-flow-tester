@@ -114,15 +114,19 @@ export function TestingScreen({
     return [...byTitle.values()];
   }, [found]);
 
-  const status =
-    feed.status === 'completed'
+  // A failed run has its own alert box below, so it shows no status line and announces nothing here.
+  const stopped = feed.status === 'failed';
+  const status = stopped
+    ? null
+    : feed.status === 'completed'
       ? 'All done. Putting your report together…'
       : total > 0
         ? `Test ${position} of ${total}`
         : 'Getting ready to test…';
   // Announced to screen readers: the page under test, never the counters.
-  const announcement =
-    feed.status === 'completed'
+  const announcement = stopped
+    ? null
+    : feed.status === 'completed'
       ? 'All done. Putting your report together…'
       : feed.currentPage
         ? `Testing ${feed.currentPage}`
@@ -137,13 +141,17 @@ export function TestingScreen({
             <FocusHeading className="break-words font-stamp text-3xl font-bold tracking-tight sm:text-4xl">
               Testing {host}
             </FocusHeading>
-            <p role="status" className="sr-only">
-              {announcement}
-            </p>
-            <p className="mt-2 text-ink">
-              {status}
-              {left && total > 0 && <span className="text-ink-soft"> · {left}</span>}
-            </p>
+            {announcement && (
+              <p role="status" className="sr-only">
+                {announcement}
+              </p>
+            )}
+            {status && (
+              <p className="mt-2 text-ink">
+                {status}
+                {left && total > 0 && <span className="text-ink-soft"> · {left}</span>}
+              </p>
+            )}
             {total > 0 ? (
               <div
                 role="progressbar"

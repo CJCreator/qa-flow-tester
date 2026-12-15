@@ -10,6 +10,8 @@
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
+    /* Keeps room for a scrollbar on every page, so a short page and a long one centre their columns alike. */
+    scrollbar-gutter: stable;
     /* Jumps to a section (index links, deep links, scrollIntoView) land below the sticky top bar. */
     scroll-padding-top: 6rem;
   }
