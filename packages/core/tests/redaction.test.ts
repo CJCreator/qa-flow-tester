@@ -52,6 +52,16 @@ describe('Redactor', () => {
     );
   });
 
+  it('keeps an evidence file name whole, even when the name looks like a token (repro scripts)', () => {
+    // A finding id with the target's port in it is long and has letters and digits, so it used to be redacted
+    // and the report then pointed at "***.ts", which 404s.
+    expect(redactUrl('evidence/repro-F-ACCESS-OPEN-http___localhost_51234.ts')).toBe(
+      'evidence/repro-F-ACCESS-OPEN-http___localhost_51234.ts'
+    );
+    // A token segment with no file extension is still hidden, as before.
+    expect(redactUrl('https://x.test/reset/9f8a7c6d5e4b3a2f1e0d9c8b7a6f5e4d9f8a7c6d')).toBe('https://x.test/reset/***');
+  });
+
   it('scrubs a secret in HTML-escaped, JSON-escaped and unicode-escaped form', () => {
     const escaped = new Redactor([{ role: 'r', username: 'x', password: 'a&b<c"d' }]);
     expect(escaped.text('value a&amp;b&lt;c&quot;d here')).toBe('value *** here');
