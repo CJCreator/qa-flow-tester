@@ -270,9 +270,9 @@ function AppBody() {
           .catch(() => null);
         tries++;
         if (gen !== listedGen.current || runs?.some((r) => r.runId === runId) || tries >= LISTED_TRIES) return;
-        listedWait.current = setTimeout(check, Math.min(LISTED_FIRST_MS * 2 ** tries, LISTED_MAX_MS));
+        listedWait.current = setTimeout(() => void check(), Math.min(LISTED_FIRST_MS * 2 ** tries, LISTED_MAX_MS));
       };
-      listedWait.current = setTimeout(check, LISTED_FIRST_MS);
+      listedWait.current = setTimeout(() => void check(), LISTED_FIRST_MS);
     },
     [queryClient]
   );
