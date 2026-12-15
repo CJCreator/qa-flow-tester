@@ -202,8 +202,8 @@ describe('Gemini AI Studio key to Vertex AI (Google sign-in) fallback', () => {
         refresh_token: 'fake-refresh-token',
       })
     );
-    delete process.env.GOOGLE_CLOUD_PROJECT;
-    delete process.env.GCP_PROJECT;
+    vi.stubEnv('GOOGLE_CLOUD_PROJECT', undefined);
+    vi.stubEnv('GCP_PROJECT', undefined);
     await expect(ask('gemini-pro-latest', 'adc')).rejects.toThrow(mod.NO_GOOGLE_PROJECT);
     expect(vertexCalls()).toHaveLength(0);
   });

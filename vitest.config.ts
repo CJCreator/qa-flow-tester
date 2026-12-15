@@ -18,6 +18,15 @@ export default defineConfig({
     minWorkers: 1,
     maxWorkers: workers,
     include: ['packages/*/tests/**/*.test.{ts,tsx}'],
+    // `pnpm test:coverage`. Source only: built dist/ files are not counted. Output in coverage/ (git-ignored).
+    coverage: {
+      provider: 'v8',
+      include: ['packages/*/src/**'],
+      reporter: ['text', 'json-summary', 'html'],
+      reportsDirectory: './coverage',
+      // A failing test still leaves a report: the numbers say what ran, the run's exit code says it failed.
+      reportOnFailure: true,
+    },
   },
   resolve: sharedResolve,
 });

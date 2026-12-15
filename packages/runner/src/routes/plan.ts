@@ -62,7 +62,7 @@ import {
   toDraftForm,
 } from '@qa/core';
 import type { Route, RouteContext } from './route.js';
-import { readJsonBody, refuseBadBody, sendJson } from './body.js';
+import { BodyTooLargeError, readJsonBody, refuseBadBody, sendJson } from './body.js';
 import type { CheckupSession, StoredPlanRecord } from '../session/checkup-session.js';
 import { failureText, redactedMessage, hasCompleteSignIn } from '../session/checkup-run.js';
 import { checkIntentsOff, checkCustomHeaders, checkSavedSessions } from '../run-inputs.js';
@@ -930,17 +930,26 @@ async function approveOnce(c: PlanRouteContext, idempotencyKey: string | undefin
     return;
   }
 
-  const body: {
+  // The body is optional: an unreadable one counts as empty, but a too-large one is refused with 413 (ADR 0052).
+  let body: {
     breakpoints?: string[];
     roles?: RoleCredential[];
     savedSessions?: unknown;
     customHeaders?: unknown;
-  } = await readJsonBody<{
-    breakpoints?: string[];
-    roles?: RoleCredential[];
-    savedSessions?: unknown;
-    customHeaders?: unknown;
-  }>(req).catch(() => ({}));
+  } = {};
+  try {
+    body = await readJsonBody<{
+      breakpoints?: string[];
+      roles?: RoleCredential[];
+      savedSessions?: unknown;
+      customHeaders?: unknown;
+    }>(req);
+  } catch (err) {
+    if (err instanceof BodyTooLargeError) {
+      refuseBadBody(res, err);
+      return;
+    }
+  }
   // Only the three sizes the tool tests at, the same rule as PATCH.
   const approvedSizes = (Array.isArray(body?.breakpoints) ? body.breakpoints : []).filter((s): s is Breakpoint =>
     ['375px', '768px', '1440px'].includes(s)
@@ -1187,8 +1196,12 @@ export async function waitingPlans(c: PlanRouteContext): Promise<void> {
   let body: { host?: string } = {};
   try {
     body = await readJsonBody(req);
-  } catch {
-    // checked below
+  } catch (err) {
+    // An unreadable body counts as empty (checked below); a too-large one is refused with 413 (ADR 0052).
+    if (err instanceof BodyTooLargeError) {
+      refuseBadBody(res, err);
+      return;
+    }
   }
   // A Website Audit or Competitive Benchmark holds the run slot: no Plan is brought back for review meanwhile.
   const busy = otherRunBusy(session, c.isBeta);

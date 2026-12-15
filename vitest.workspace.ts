@@ -53,6 +53,9 @@ const BROWSER_TESTS: Record<string, string[]> = {
     'audit-documents-flow',
     'audit-flow-browser',
     'audit-preview-browser',
+    'checkup-e2e-browser',
+    // Plan Review end to end: a Check-up parked at Plan Review, then approved over HTTP.
+    'plan-approve-browser',
   ],
   wizard: ['landing-audit-browser'],
 };

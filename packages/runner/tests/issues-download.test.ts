@@ -6,6 +6,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { RunnerServer } from '../src/server.js';
+import { testKeyResolver } from './helpers/test-key-store.js';
 
 const PORT = 3729;
 const outputDir = path.join(process.cwd(), '.tmp-issues-download');
@@ -45,7 +46,7 @@ describe('Issues files', () => {
     );
     await fs.writeFile(path.join(dir, 'issues.md'), '# Issues\n');
     await fs.writeFile(path.join(dir, 'issues.html'), '<h1>Issues</h1>');
-    runner = new RunnerServer({ port: PORT, outputDir, dataDir });
+    runner = new RunnerServer({ keyResolver: testKeyResolver(), port: PORT, outputDir, dataDir });
     await runner.start();
   });
   afterAll(async () => {

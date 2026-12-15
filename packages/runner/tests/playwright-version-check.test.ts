@@ -6,7 +6,6 @@ import {
   parseDockerfileVersion,
   parseLockfileVersions,
   parseWorkspaceOverrides,
-  // @ts-expect-error plain .mjs script without type declarations
 } from '../../../scripts/check-playwright-version.mjs';
 
 const exitCodeAtImport = process.exitCode;

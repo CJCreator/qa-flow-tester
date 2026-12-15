@@ -4,6 +4,7 @@ import { writeJsonAtomic } from '@qa/core';
 import { promises as fs } from 'fs';
 import path from 'path';
 import os from 'os';
+import { testKeyResolver } from './helpers/test-key-store.js';
 
 describe('Re-approval Roles (reapproval-roles.test.ts)', () => {
   const PORT = 3194;
@@ -82,6 +83,7 @@ describe('Re-approval Roles (reapproval-roles.test.ts)', () => {
     await writeJsonAtomic(planFile, storedPlan);
 
     runner = new RunnerServer({
+      keyResolver: testKeyResolver(),
       port: PORT,
       outputDir: path.join(tmpDir, 'output'),
       dataDir,
@@ -165,6 +167,7 @@ describe('Re-approval Roles (reapproval-roles.test.ts)', () => {
     await writeJsonAtomic(planFile, donePlan);
 
     runner = new RunnerServer({
+      keyResolver: testKeyResolver(),
       port: PORT,
       outputDir: path.join(tmpDir, 'output'),
       dataDir,

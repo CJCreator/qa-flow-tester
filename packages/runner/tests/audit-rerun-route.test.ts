@@ -286,8 +286,12 @@ describe('POST /api/audits/:id/rerun', () => {
     expect((await rerun(base, auditId)).status).toBe(202);
     // The slot is freed after the version is marked failed. Poll only the slot: reading the version file
     // while it is written makes the rename fail on Windows.
-    const until = Date.now() + 10000;
-    while (slot.kind !== null && Date.now() < until) await new Promise((r) => setTimeout(r, 10));
+    await vi.waitFor(
+      () => {
+        if (slot.kind !== null) throw new Error('the run slot was not freed in time');
+      },
+      { timeout: 10000, interval: 10 }
+    );
     expect((await store.getAudit(auditId))?.versions[1]).toMatchObject({ status: 'failed', error: AUDIT_START_FAILED });
     expect(slot.kind).toBeNull();
   });

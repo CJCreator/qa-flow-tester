@@ -1,3 +1,4 @@
+import { CONTROL_RANGES } from './control-chars.js';
 import { isRecord } from './guards.js';
 import type { AuditEndpoint } from './website-audit.js';
 
@@ -113,8 +114,7 @@ export type AuditAiModelsCheck = { ok: true; value: AuditAiModelsUpdate } | { ok
 /** Longest model id accepted. */
 export const AUDIT_AI_MODEL_ID_MAX = 200;
 
-// eslint-disable-next-line no-control-regex
-const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/;
+const CONTROL_CHARACTERS = new RegExp(`[${CONTROL_RANGES.c0AndC1}]`);
 
 function isAuditAiStage(value: unknown): value is AuditAiStage {
   return typeof value === 'string' && (AUDIT_AI_STAGES as readonly string[]).includes(value);

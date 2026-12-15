@@ -69,6 +69,8 @@ import http from 'http';
 import path from 'path';
 import { promises as fs } from 'fs';
 import { RunnerServer } from '../src/server.js';
+import { testKeyResolver } from './helpers/test-key-store.js';
+import { freePort } from './helpers/free-port.js';
 
 /** The generic answer of an unmatched path: the last lines of the dispatch chain in `start()`. */
 const FALLBACK = JSON.stringify({ error: 'Not found' });
@@ -149,17 +151,9 @@ describe('route inventory (T-203)', () => {
   beforeAll(async () => {
     await fs.rm(outputDir, { recursive: true, force: true }).catch(() => {});
     await fs.rm(dataDir, { recursive: true, force: true }).catch(() => {});
-    // No hard-coded port: a throwaway server on port 0 says which one is free, and gives it straight back.
-    const probe = http.createServer();
-    const port = await new Promise<number>((resolve) => {
-      probe.listen(0, '127.0.0.1', () => {
-        const addr = probe.address();
-        resolve(addr && typeof addr === 'object' ? addr.port : 0);
-      });
-    });
-    await new Promise<void>((resolve) => probe.close(() => resolve()));
+    const port = await freePort();
 
-    runner = new RunnerServer({ port, outputDir, dataDir });
+    runner = new RunnerServer({ keyResolver: testKeyResolver(), port, outputDir, dataDir });
     base = await runner.start();
   }, 30000);
 

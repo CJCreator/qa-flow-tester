@@ -7,6 +7,7 @@ import type http from 'http';
 import { applySecurityHeaders, runnerCsp, servedOverHttps } from '../src/security-headers.js';
 import { RunnerServer } from '../src/server.js';
 import { freePort } from './helpers/free-port.js';
+import { testKeyResolver } from './helpers/test-key-store.js';
 
 const req = (headers: Record<string, string>, encrypted = false) =>
   ({ headers, socket: { encrypted } }) as unknown as http.IncomingMessage;
@@ -61,7 +62,7 @@ describe('RunnerServer answers', () => {
 
   async function start(): Promise<string> {
     const port = await freePort();
-    runner = new RunnerServer({ port });
+    runner = new RunnerServer({ keyResolver: testKeyResolver(), port });
     await runner.start();
     return `http://localhost:${port}`;
   }

@@ -11,7 +11,7 @@
  * 5. Verifies GET /api/audits/:id returns version status 'done' with ready documents.
  * 6. Verifies export endpoints (e.g. GET /api/audits/:id/export/proposal.md).
  */
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -20,6 +20,7 @@ import { chromium, type Browser } from 'playwright';
 import { AUDIT_DOCUMENT_KINDS, type AuditProgressEvent } from '@qa/types';
 import { KeyResolver, runAuditCrawl, type NetDeps, type PinnedRequest } from '@qa/core';
 import { RunnerServer } from '../src/server.js';
+import { MemorySecretStore } from './helpers/test-key-store.js';
 
 const PORT = 3849;
 const ACCESS = 'flow-test-access-token-987654321';
@@ -32,7 +33,6 @@ let browser: Browser;
 // the assessing stage call a real AI provider and stall until its timeout. The test is hermetic instead: no
 // keys are read, and ADC points at a file that does not exist. The audit then runs without AI, as on a
 // machine with no AI setup. ADC is restored in afterAll.
-const savedAdcPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
 
 class NoKeysResolver extends KeyResolver {
   override async resolveKey(): Promise<null> {
@@ -142,7 +142,7 @@ function readStream(auditId: string): Promise<AuditProgressEvent[]> {
 
 beforeAll(async () => {
   scratch = await fs.mkdtemp(path.join(os.tmpdir(), 'qa-flow-browser-'));
-  process.env.GOOGLE_APPLICATION_CREDENTIALS = path.join(scratch, 'no-adc-here.json');
+  vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', path.join(scratch, 'no-adc-here.json'));
   browser = await chromium.launch({
     headless: true,
     args: [
@@ -225,7 +225,7 @@ beforeAll(async () => {
     outputDir: path.join(scratch, 'report'),
     dataDir: path.join(scratch, 'data'),
     accessToken: ACCESS,
-    keyResolver: new NoKeysResolver(scratch, undefined, { keyDir: path.join(scratch, 'keys') }),
+    keyResolver: new NoKeysResolver(scratch, new MemorySecretStore(), { keyDir: path.join(scratch, 'keys') }),
     auditCheckAddress: async (url) => ({
       ok: true,
       finalUrl: url,
@@ -248,8 +248,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await server?.stop();
   await browser?.close();
-  if (savedAdcPath === undefined) delete process.env.GOOGLE_APPLICATION_CREDENTIALS;
-  else process.env.GOOGLE_APPLICATION_CREDENTIALS = savedAdcPath;
+  vi.unstubAllEnvs();
   if (scratch) {
     await fs.rm(scratch, { recursive: true, force: true });
   }

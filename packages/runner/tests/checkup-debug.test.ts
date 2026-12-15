@@ -1,19 +1,18 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { parseArgs } from '../src/checkup.js';
 
 describe('checkup --debug option and QA_DEBUG', () => {
-  const origDebug = process.env.QA_DEBUG;
+  // parseArgs writes process.env.QA_DEBUG itself, so register the original value for every test first.
+  beforeEach(() => {
+    vi.stubEnv('QA_DEBUG', process.env.QA_DEBUG);
+  });
 
   afterEach(() => {
-    if (origDebug !== undefined) {
-      process.env.QA_DEBUG = origDebug;
-    } else {
-      delete process.env.QA_DEBUG;
-    }
+    vi.unstubAllEnvs();
   });
 
   it('sets QA_DEBUG to "all" when --debug is passed without an area', () => {
-    delete process.env.QA_DEBUG;
+    vi.stubEnv('QA_DEBUG', undefined);
     const args = parseArgs(['--debug', 'https://app.test']);
     expect(process.env.QA_DEBUG).toBe('all');
     expect(args.debug).toBe('all');
@@ -21,7 +20,7 @@ describe('checkup --debug option and QA_DEBUG', () => {
   });
 
   it('sets QA_DEBUG to specific areas when provided after --debug', () => {
-    delete process.env.QA_DEBUG;
+    vi.stubEnv('QA_DEBUG', undefined);
     const args = parseArgs(['--debug', 'crawl,auth', 'https://app.test']);
     expect(process.env.QA_DEBUG).toBe('crawl,auth');
     expect(args.debug).toBe('crawl,auth');

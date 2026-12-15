@@ -12,7 +12,6 @@ import {
 
 let root: string;
 let paths: { outputDir: string; dataDir: string; authDir: string };
-let originalEnvRetention: string | undefined;
 
 beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), 'report-retention-test-'));
@@ -24,16 +23,11 @@ beforeEach(async () => {
   await fs.mkdir(paths.outputDir, { recursive: true });
   await fs.mkdir(paths.dataDir, { recursive: true });
   await fs.mkdir(paths.authDir, { recursive: true });
-  originalEnvRetention = process.env.RUNNER_RUN_RETENTION_DAYS;
 });
 
 afterEach(async () => {
   vi.restoreAllMocks();
-  if (originalEnvRetention !== undefined) {
-    process.env.RUNNER_RUN_RETENTION_DAYS = originalEnvRetention;
-  } else {
-    delete process.env.RUNNER_RUN_RETENTION_DAYS;
-  }
+  vi.unstubAllEnvs();
   await fs.rm(root, { recursive: true, force: true }).catch(() => {});
 });
 
@@ -81,7 +75,7 @@ describe('runRetentionDays parser', () => {
 
 describe('ReportStore retention and cap (T-359)', () => {
   it('deletes runs older than RUNNER_RUN_RETENTION_DAYS, keeping newest run per host and protected IDs', async () => {
-    process.env.RUNNER_RUN_RETENTION_DAYS = '7';
+    vi.stubEnv('RUNNER_RUN_RETENTION_DAYS', '7');
 
     const now = Date.now();
     const daysAgo = (days: number) => new Date(now - days * 86_400_000).toISOString();

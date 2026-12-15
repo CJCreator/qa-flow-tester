@@ -8,6 +8,7 @@ import http from 'http';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { RunnerServer } from '../src/server.js';
+import { testKeyResolver } from './helpers/test-key-store.js';
 
 const KEYED_PORT = 3561;
 const OPEN_PORT = 3562;
@@ -38,12 +39,14 @@ describe('A runner shared with an access key', () => {
 
   beforeAll(async () => {
     keyed = new RunnerServer({
+      keyResolver: testKeyResolver(),
       port: KEYED_PORT,
       outputDir: path.join(scratch, 'keyed-report'),
       dataDir: path.join(scratch, 'keyed-data'),
       accessToken: KEY,
     });
     open = new RunnerServer({
+      keyResolver: testKeyResolver(),
       port: OPEN_PORT,
       outputDir: path.join(scratch, 'open-report'),
       dataDir: path.join(scratch, 'open-data'),

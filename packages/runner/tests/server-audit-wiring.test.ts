@@ -12,10 +12,11 @@ import os from 'os';
 import path from 'path';
 import { promises as fs } from 'fs';
 import type { AuditRequest } from '@qa/types';
-import { AuditStore, KeyResolver, LocalAuditStoreBackend } from '@qa/core';
+import { AuditStore, LocalAuditStoreBackend } from '@qa/core';
 import { RunnerServer, type AuditWiring } from '../src/server.js';
 import { createHelperAccess } from '../src/helpers/helper-access.js';
 import { HELPER_COOKIE, newHelperSessionKey, signHelperSession } from '../src/helpers/helper-session.js';
+import { testKeyResolver } from './helpers/test-key-store.js';
 
 const ACCESS = 'audit-wiring-key-0123456789';
 const PROJECT = 'qa-audit-wiring';
@@ -41,6 +42,7 @@ function stubHelperEnv(projectId: string): void {
 /** The options packages/runner/src/cli.ts passes, with test folders (no UI build). */
 function asCliBuildsIt(port: number, dir: string, accessToken: string | undefined): RunnerServer {
   return new RunnerServer({
+    keyResolver: testKeyResolver(),
     port,
     host: 'localhost',
     outputDir: path.join(dir, 'report'),
@@ -105,6 +107,7 @@ describe('RunnerServer.auditWiring: the typed surface the audit routes use (BE-6
   it('is a local run only when not a beta copy and bound to this computer (ADR 0042)', () => {
     const build = (host: string, beta: boolean, dir: string) =>
       new RunnerServer({
+        keyResolver: beta ? undefined : testKeyResolver(),
         port: ON_PORT,
         host,
         outputDir: path.join(scratch, dir, 'report'),
@@ -145,7 +148,7 @@ describe('RunnerServer.auditWiring: the typed surface the audit routes use (BE-6
   });
 
   it("hands over the runner's key resolver and the saved AI setup without the bookkeeping fields", async () => {
-    const keys = new KeyResolver(scratch);
+    const keys = testKeyResolver();
     const server = new RunnerServer({
       dataDir: path.join(scratch, 'data'),
       outputDir: path.join(scratch, 'report'),
@@ -196,6 +199,7 @@ describe('RunnerServer.auditWiring: the typed surface the audit routes use (BE-6
       store: new AuditStore(new LocalAuditStoreBackend(path.join(scratch, 'given'))),
     });
     const server = new RunnerServer({
+      keyResolver: testKeyResolver(),
       dataDir: path.join(scratch, 'data'),
       outputDir: path.join(scratch, 'report'),
       accessToken: ACCESS,

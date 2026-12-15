@@ -16,6 +16,7 @@ import { createHelperAccess, type HelperAccess } from '../src/helpers/helper-acc
 import { HELPER_COOKIE } from '../src/helpers/helper-session.js';
 import type { KeysFetch } from '../src/helpers/firebase-token.js';
 import { RunnerServer } from '../src/server.js';
+import { testKeyResolver } from './helpers/test-key-store.js';
 
 const ON_PORT = 3688;
 const NO_PROJECT_PORT = 3689;
@@ -145,6 +146,7 @@ beforeAll(async () => {
 
   const make = (port: number, a: HelperAccess, accessToken?: string) =>
     new RunnerServer({
+      keyResolver: testKeyResolver(),
       port,
       outputDir: path.join(scratch, `report-${port}`),
       dataDir: path.join(scratch, `data-${port}`),

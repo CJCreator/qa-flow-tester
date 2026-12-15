@@ -12,6 +12,7 @@
  */
 
 import type { AspectGrade, MarketingReview, MarketingSignal } from './aspects.js';
+import { SPACE_OR_CONTROL } from './control-chars.js';
 import { CRAWL_LIMIT_BOUNDS, type CrawlLimits } from './discovery.js';
 import type { PageCoverage, RouteSkipReason } from './route-telemetry.js';
 import type { FindingSeverity } from './test-case.js';
@@ -145,8 +146,7 @@ function pathPrefixProblem(prefix: string): string | undefined {
     return 'must be a path such as /blog, not a full address.';
   }
   if (!prefix.startsWith('/')) return 'must start with /, such as /blog.';
-  // eslint-disable-next-line no-control-regex
-  if (/[\s\u0000-\u001f\u007f-\u009f]/.test(prefix)) return 'must not contain spaces or invisible characters.';
+  if (SPACE_OR_CONTROL.test(prefix)) return 'must not contain spaces or invisible characters.';
   if (prefix.includes('\\')) return 'must use / and not \\.';
   if (prefix.includes('?') || prefix.includes('#')) return 'must be a path without ? or #.';
   if (prefix.includes('*')) return 'is a prefix and needs no *: /blog already covers everything under /blog.';

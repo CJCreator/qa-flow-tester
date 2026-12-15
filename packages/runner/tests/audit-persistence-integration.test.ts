@@ -16,6 +16,7 @@ import { RunnerServer } from '../src/server.js';
 import { createHelperAccess } from '../src/helpers/helper-access.js';
 import type { KeysFetch } from '../src/helpers/firebase-token.js';
 import { auditDocContents, auditDocResult } from '../../core/tests/helpers/audit-doc-fixture.js';
+import { testKeyResolver } from './helpers/test-key-store.js';
 
 const ACCESS = 'persistence-key-0123456789';
 const PROJECT = 'qa-persistence-test';
@@ -102,6 +103,7 @@ function newRunner(
   extra: { beta?: boolean; helperAccess?: ReturnType<typeof createHelperAccess> } = {}
 ): RunnerServer {
   return new RunnerServer({
+    keyResolver: extra.beta ? undefined : testKeyResolver(),
     port,
     host: 'localhost',
     outputDir: path.join(dir, 'report'),
@@ -386,15 +388,15 @@ describe('REQ-033 AC-1/AC-2: a Helper over HTTP with a test-signed token', () =>
       };
     };
     // The grant source is the runner's own audit store, reached after the server exists.
-    // eslint-disable-next-line prefer-const -- read by the closure below before it is assigned
-    let server!: RunnerServer;
+    const runner: { server?: RunnerServer } = {};
     const access = createHelperAccess({
       projectId: PROJECT,
       accessToken: ACCESS,
       fetch: fakeKeys,
-      store: { grantsFor: (email) => server.auditWiring.store.grantsFor(email) },
+      store: { grantsFor: (email) => runner.server!.auditWiring.store.grantsFor(email) },
     });
-    server = await start(newRunner(PORT_HELPER, scratch, { helperAccess: access }));
+    runner.server = await start(newRunner(PORT_HELPER, scratch, { helperAccess: access }));
+    const server = runner.server;
     const { store } = server.auditWiring;
     const auditA = await seedDone(store, 'https://a.example/');
     const auditB = await seedDone(store, 'https://b.example/');

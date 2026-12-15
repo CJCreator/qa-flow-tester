@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { AICompletion, AIMessage, AICompletionOptions } from '@qa/types';
 import type { AIProvider } from '../src/ai/ai-provider.js';
 import { isAbortError } from '../src/abort.js';
@@ -49,21 +49,26 @@ function abortableProvider() {
 
 describe('PacedAI stop signals', () => {
   it('cancels an in-flight request when signal is aborted, rejects with abort error, and resets used to 0', async () => {
-    const p = abortableProvider();
-    const controller = new AbortController();
-    const paced = new PacedAI(p.provider, 10, { signal: controller.signal, gapMs: 0 });
+    vi.useFakeTimers();
+    try {
+      const p = abortableProvider();
+      const controller = new AbortController();
+      const paced = new PacedAI(p.provider, 10, { signal: controller.signal, gapMs: 0 });
 
-    const callPromise = p.waitForCall();
-    const promise = paced.complete([]);
-    await callPromise;
-    expect(paced.used).toBe(1);
+      const callPromise = p.waitForCall();
+      const promise = paced.complete([]);
+      await callPromise;
+      expect(paced.used).toBe(1);
 
-    const start = Date.now();
-    controller.abort();
+      const start = Date.now();
+      controller.abort();
 
-    await expect(promise).rejects.toSatisfy((err: unknown) => isAbortError(err));
-    expect(Date.now() - start).toBeLessThan(100);
-    expect(paced.used).toBe(0);
+      await expect(promise).rejects.toSatisfy((err: unknown) => isAbortError(err));
+      expect(Date.now() - start).toBeLessThan(100);
+      expect(paced.used).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('cancels an in-flight request when finishSignal is aborted, rejects with StoppedEarlyError, and resets used to 0', async () => {

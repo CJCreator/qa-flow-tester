@@ -8,6 +8,7 @@ import path from 'path';
 import fs from 'fs/promises';
 import { isLoopbackBindHost } from '../src/bind-host.js';
 import { bracketHost, RunnerServer } from '../src/server.js';
+import { testKeyResolver } from './helpers/test-key-store.js';
 
 describe('isLoopbackBindHost', () => {
   it.each(['localhost', 'LOCALHOST', '127.0.0.1', '127.1.2.3', '::1', '[::1]'])('%s is this computer only', (host) => {
@@ -45,12 +46,14 @@ describe('RunnerServer on IPv6 (::1)', () => {
   beforeAll(async () => {
     await fs.mkdir(scratch, { recursive: true });
     serverRaw = new RunnerServer({
+      keyResolver: testKeyResolver(),
       host: '::1',
       port: PORT_RAW,
       outputDir: path.join(scratch, 'out-raw'),
       dataDir: path.join(scratch, 'data-raw'),
     });
     serverBracketed = new RunnerServer({
+      keyResolver: testKeyResolver(),
       host: '[::1]',
       port: PORT_BRACKETED,
       outputDir: path.join(scratch, 'out-bracketed'),

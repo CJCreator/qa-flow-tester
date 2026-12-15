@@ -36,7 +36,8 @@ export type RunEffect =
   | { kind: 'load-plan'; after: 'ready' | 'update' | 'kept' }
   | { kind: 'navigate'; to: string } // with { replace: true }: a move the person did not make
   | { kind: 'go'; to: string } // a plain navigate(to): a move the person asked for (after Stop)
-  | { kind: 'refresh-recent' }
+  /** `until`: a run just finished; read the list again until it holds this run id (it is saved after the event). */
+  | { kind: 'refresh-recent'; until?: string }
   | { kind: 'count-completed' }
   | { kind: 'bump-epoch' };
 
@@ -168,7 +169,7 @@ export function runEventStep(event: RunnerEvent, where: RunWhere): RunStep {
       const runId = typeof event.runId === 'string' ? event.runId : null;
       step.effects.push({ kind: 'count-completed' });
       step.status = (s) => (s ? { ...s, phase: 'done', isRunning: false, reportRunId: runId } : s);
-      step.effects.push({ kind: 'refresh-recent' });
+      step.effects.push(runId ? { kind: 'refresh-recent', until: runId } : { kind: 'refresh-recent' });
       if (runId && where.onCheckAddress) step.effects.push({ kind: 'navigate', to: PATHS.report(runId) });
       return step;
     }

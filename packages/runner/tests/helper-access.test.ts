@@ -23,6 +23,7 @@ import { AuditDailyLimiter } from '../src/helpers/audit-limit.js';
 import { HELPER_COOKIE, signHelperSession } from '../src/helpers/helper-session.js';
 import { RunnerServer } from '../src/server.js';
 import { sendJson, type Route } from '../src/routes/index.js';
+import { testKeyResolver } from './helpers/test-key-store.js';
 
 const ACCESS = 'helper-access-key-0123456789';
 const NOW = new Date('2026-11-03T09:00:00.000Z');
@@ -326,6 +327,7 @@ describe('Helper access through the runner dispatch (REQ-033, BE-102)', () => {
     // The real clock: the server reads the cookie now.
     access = createHelperAccess({ projectId: 'proj', accessToken: ACCESS, store });
     server = new RunnerServer({
+      keyResolver: testKeyResolver(),
       port: PORT,
       outputDir: path.join(scratch, 'report'),
       dataDir: path.join(scratch, 'data'),

@@ -1,5 +1,5 @@
 /** PlanPipeline (ADR 0020): pages are planned while the crawl runs. No browser. */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import type { AIMessage, AICompletionOptions, ElementInventoryItem, PageInventoryItem } from '@qa/types';
 import type { AIProvider } from '../src/ai/ai-provider.js';
 import { MockAIProvider } from '../src/ai/providers/mock.js';
@@ -77,7 +77,9 @@ describe('PlanPipeline', () => {
       pipeline.push(p, 'visitor');
       await sleep(5);
     }
-    await sleep(150);
+    await vi.waitFor(() => {
+      if (pipeline.plannedSoFar < 3) throw new Error('Waiting for early batches');
+    });
     // Before finish() is called, items already exist.
     expect(pipeline.plannedSoFar).toBeGreaterThanOrEqual(3);
     const early = pipeline.snapshot();
@@ -140,7 +142,9 @@ describe('PlanPipeline', () => {
     const others = [page('/help', 'layout-h'), page('/team', 'layout-t')];
     pipeline.push(page('/dash', 'layout-d', 'Open overview', 'visitor'), 'visitor');
     for (const o of others) pipeline.push(o, 'visitor');
-    await sleep(60);
+    await vi.waitFor(() => {
+      if (!pipeline.snapshot()['/dash']) throw new Error('Waiting for /dash to be planned before finish');
+    });
     const early = pipeline.snapshot();
     const adminView = { ...page('/dash', 'layout-d', 'Invite teammate', 'admin'), reachedBy: ['visitor', 'admin'] };
     const { coverage } = pipeline.layout();

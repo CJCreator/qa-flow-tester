@@ -13,6 +13,7 @@ import { createHelperAccess } from '../src/helpers/helper-access.js';
 import { HELPER_COOKIE, signHelperSession } from '../src/helpers/helper-session.js';
 import { RunnerServer } from '../src/server.js';
 import { freePort } from './helpers/free-port.js';
+import { testKeyResolver } from './helpers/test-key-store.js';
 
 let KEYED_PORT = 0;
 let LOCAL_PORT = 0;
@@ -101,6 +102,7 @@ beforeAll(async () => {
     keyResolver: new KeyResolver(path.join(scratch, 'keyed-data'), keys),
   });
   local = new RunnerServer({
+    keyResolver: testKeyResolver(),
     port: LOCAL_PORT,
     outputDir: path.join(scratch, 'local-report'),
     dataDir: path.join(scratch, 'local-data'),

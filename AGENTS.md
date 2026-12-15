@@ -6,7 +6,7 @@ Every line must change what you do. Lines that don't get deleted.
 ## 0. Project context (fill once, keep current)
 
 - Product: Self-hosted pre-release check-up tool that scans a web app, writes a reviewable plan, runs Playwright and deterministic checkers, and produces an actionable readiness report.
-- Stack: TypeScript strict, Node 22, pnpm monorepo, Vite + React 18 (`packages/wizard`), Tailwind CSS, Express/SSE server (`packages/runner`), Playwright, Vitest; Firebase Auth for Helper sign-in. (Supabase / Next.js / TanStack conventions apply if introduced).
+- Stack: TypeScript strict, Node 22, pnpm monorepo, Vite + React 18 (`packages/wizard`), Tailwind CSS, Express/SSE server (`packages/runner`), Playwright, Vitest; Firebase Auth for Helper sign-in.
 - Market: India. Currency INR (store paise as integers, format with `en-IN`). Dates in IST for display, UTC in DB. Local vendors/gateways first (Razorpay, Cashfree, MSG91 etc.) unless told otherwise.
 - Commands: `pnpm start` (or `pnpm dev:wizard`) · `pnpm test` (or `pnpm test:browser` / `pnpm test:all`) · `pnpm lint` · `pnpm typecheck` · `pnpm build`
 - Map:
@@ -91,17 +91,8 @@ Back up before deleting or overwriting. Prefer archive/soft-delete over hard del
 - Run `pnpm build` after touching types or exported APIs (typecheck happens in build).
 - Respect domain glossary in `CONTEXT.md` (Check-up, Plan, Plan Item, Plan Review) and avoid listed anti-terms.
 
-**Supabase**
+**Tailwind**
 
-- RLS on for every table, no exceptions. New table = policies in the same migration. Test policies as an `anon` and as a normal `authenticated` user, not just as service role.
-- Service-role key never reaches the client, logs, or a `NEXT_PUBLIC_*` var.
-- Schema changes only via migration files. Never edit prod by hand.
-- Edge functions: validate input, authenticate the caller, return typed errors, make webhooks idempotent (store the event ID).
-- Index every foreign key and every column you filter or sort on.
-
-**Next.js / Tailwind**
-
-- Default to Server Components. `"use client"` only where interactivity needs it.
 - Design tokens (color, type, spacing, radius) come from `DESIGN.md` if present. No ad-hoc hex or magic numbers.
 - Restrained palette, clear type hierarchy, identical things look identical. Works in light and dark.
 

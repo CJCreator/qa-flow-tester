@@ -16,9 +16,11 @@ const SECRET_PARAM_IN_TEXT = new RegExp(`([?&#](?:${URL_SECRET_PARAM_NAMES})=)[^
 
 /**
  * A long opaque path segment (a reset or invite token in the path): 32 or more letters, digits, `-` or `_`,
- * with at least one letter and one digit. Ordinary slugs are short or have no digits and are kept.
+ * with at least one letter and one digit. Ordinary slugs are short or have no digits and are kept. A name followed by
+ * a file extension (an evidence file such as `repro-<id>.ts`) is a file name, not a token, and is kept whole.
  */
-const TOKEN_PATH_SEGMENT = /(\/)(?=[A-Za-z0-9_-]*\d)(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]{32,}/g;
+const TOKEN_PATH_SEGMENT =
+  /(\/)(?=[A-Za-z0-9_-]*\d)(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]{32,}(?![A-Za-z0-9_-]|\.[A-Za-z0-9]{1,5}(?![A-Za-z0-9]))/g;
 
 /** Hides the values of secret-looking URL parameters and token-looking path segments in any text. */
 export function redactUrl(text: string): string {

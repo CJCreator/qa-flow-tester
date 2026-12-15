@@ -14,6 +14,7 @@ import type { StoredPlanRecord } from '../src/session/plan-store.js';
 import { sendJson, type Route, type RouteContext } from '../src/routes/index.js';
 import { createHelperAccess, helperSettingsFromEnv, type HelperAccess } from '../src/helpers/index.js';
 import { HELPER_COOKIE, signHelperSession } from '../src/helpers/helper-session.js';
+import { testKeyResolver } from './helpers/test-key-store.js';
 
 const KEYED_PORT = 3651;
 const BETA_PORT = 3652;
@@ -80,6 +81,7 @@ describe('Route dispatch enforces access levels and the beta policy (REQ-048)', 
 
   beforeAll(async () => {
     keyed = new RunnerServer({
+      keyResolver: testKeyResolver(),
       port: KEYED_PORT,
       outputDir: path.join(scratch, 'keyed-report'),
       dataDir: path.join(scratch, 'keyed-data'),
@@ -265,12 +267,14 @@ describe('DEC-004: with no access key set, only the local machine is the owner',
 
   beforeAll(async () => {
     local = new RunnerServer({
+      keyResolver: testKeyResolver(),
       port: LOCAL_PORT,
       outputDir: path.join(scratch, 'local-report'),
       dataDir: path.join(scratch, 'local-data'),
       routes: testRoutes,
     });
     remote = new RunnerServer({
+      keyResolver: testKeyResolver(),
       port: REMOTE_PORT,
       outputDir: path.join(scratch, 'remote-report'),
       dataDir: path.join(scratch, 'remote-data'),
@@ -316,6 +320,7 @@ describe('DEC-004: with no access key set, only the local machine is the owner',
 
   it('key set: the key is required even from the local machine', async () => {
     const keyedLocal = new RunnerServer({
+      keyResolver: testKeyResolver(),
       port: KEYED_LOOPBACK_PORT,
       outputDir: path.join(scratch, 'keyed-local-report'),
       dataDir: path.join(scratch, 'keyed-local-data'),
@@ -375,6 +380,7 @@ describe('Helper access through the RunnerServer dispatch (REQ-033 wiring, BE-10
     auditB = (await store.createAudit({ ...REQUEST, url: 'https://gym.example/' })).auditId;
     await store.grantHelper(auditA, HELPER, ['view']);
     server = new RunnerServer({
+      keyResolver: testKeyResolver(),
       port: KEYED_LOCAL_CHECK_PORT,
       outputDir: path.join(scratch, 'helper-report'),
       dataDir: path.join(scratch, 'helper-data'),
@@ -491,6 +497,7 @@ describe('F-030: a Website Audit or Competitive Benchmark in the run slot keeps 
 
   beforeAll(async () => {
     server = new RunnerServer({
+      keyResolver: testKeyResolver(),
       port: SLOT_PORT,
       outputDir: path.join(scratch, 'slot-report'),
       dataDir: path.join(scratch, 'slot-data'),

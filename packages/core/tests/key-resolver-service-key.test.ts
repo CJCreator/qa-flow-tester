@@ -34,14 +34,12 @@ describe('KeyResolver.removeServiceKey', () => {
   let root: string;
   let dataDir: string;
   let keyDir: string;
-  let savedEnv: Record<string, string | undefined>;
 
   const resolver = (store: SecretStore) => new KeyResolver(dataDir, store, { keyDir });
   const keyFilePath = () => path.join(dataDir, '.qa-keys.json');
 
   beforeEach(async () => {
-    savedEnv = Object.fromEntries(ENV_NAMES.map((n) => [n, process.env[n]]));
-    for (const n of ENV_NAMES) delete process.env[n];
+    for (const n of ENV_NAMES) vi.stubEnv(n, undefined);
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'qa-service-key-'));
     dataDir = path.join(root, 'data');
     keyDir = path.join(root, 'config');
@@ -51,10 +49,7 @@ describe('KeyResolver.removeServiceKey', () => {
 
   afterEach(async () => {
     vi.restoreAllMocks();
-    for (const n of ENV_NAMES) {
-      if (savedEnv[n] === undefined) delete process.env[n];
-      else process.env[n] = savedEnv[n];
-    }
+    vi.unstubAllEnvs();
     await fs.rm(root, { recursive: true, force: true });
   });
 
@@ -67,7 +62,7 @@ describe('KeyResolver.removeServiceKey', () => {
     expect(store.secrets.has('service:pagespeed')).toBe(false);
     expect(await keys.resolveServiceKey('pagespeed')).toBeNull();
 
-    process.env.PAGESPEED_API_KEY = 'pagespeed-from-env';
+    vi.stubEnv('PAGESPEED_API_KEY', 'pagespeed-from-env');
     expect(await keys.resolveServiceKey('pagespeed')).toEqual({
       service: 'pagespeed',
       apiKey: 'pagespeed-from-env',
@@ -107,7 +102,7 @@ describe('KeyResolver.removeServiceKey', () => {
       expect(Buffer.from(envelope.data, 'base64').includes(Buffer.from(secret, 'utf8'))).toBe(false);
     }
 
-    process.env.PAGESPEED_API_KEY = 'pagespeed-from-env';
+    vi.stubEnv('PAGESPEED_API_KEY', 'pagespeed-from-env');
     expect((await keys.resolveServiceKey('pagespeed'))?.source).toBe('env');
   });
 

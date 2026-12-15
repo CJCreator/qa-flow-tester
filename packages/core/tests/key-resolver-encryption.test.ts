@@ -47,7 +47,6 @@ describe('KeyResolver encrypted fallback file and service keys', () => {
   let root: string;
   let dataDir: string;
   let keyDir: string;
-  let savedEnv: Record<string, string | undefined>;
   let warn: ReturnType<typeof vi.spyOn>;
 
   const resolver = (store: SecretStore = noKeychain, dir = keyDir) => new KeyResolver(dataDir, store, { keyDir: dir });
@@ -69,11 +68,7 @@ describe('KeyResolver encrypted fallback file and service keys', () => {
   }
 
   beforeEach(async () => {
-    savedEnv = {};
-    for (const name of ENV_NAMES) {
-      savedEnv[name] = process.env[name];
-      delete process.env[name];
-    }
+    for (const name of ENV_NAMES) vi.stubEnv(name, undefined);
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'qa-key-encryption-'));
     dataDir = path.join(root, 'data');
     keyDir = path.join(root, 'config');
@@ -83,10 +78,7 @@ describe('KeyResolver encrypted fallback file and service keys', () => {
 
   afterEach(async () => {
     warn.mockRestore();
-    for (const name of ENV_NAMES) {
-      if (savedEnv[name] === undefined) delete process.env[name];
-      else process.env[name] = savedEnv[name];
-    }
+    vi.unstubAllEnvs();
     await fs.rm(root, { recursive: true, force: true }).catch(() => {});
   });
 
@@ -155,7 +147,7 @@ describe('KeyResolver encrypted fallback file and service keys', () => {
     await resolver().saveByokKey('gemini', 'sk-gemini-tamper-0005');
     const valid = await readKeyFile();
     await fs.writeFile(keyFilePath(), JSON.stringify({ ...valid, keySource: 'env', salt: 'AAAA' }));
-    process.env[KEY_FILE_SECRET_ENV] = 'a-secret-that-is-long-enough';
+    vi.stubEnv(KEY_FILE_SECRET_ENV, 'a-secret-that-is-long-enough');
     expect(await resolver().resolveKey('gemini')).toBeNull();
   });
 
@@ -252,7 +244,7 @@ describe('KeyResolver encrypted fallback file and service keys', () => {
   it('falls back to PAGESPEED_API_KEY, and returns null when no pagespeed key exists', async () => {
     expect(await resolver().resolveServiceKey('pagespeed')).toBeNull();
 
-    process.env.PAGESPEED_API_KEY = 'psi-env-0012';
+    vi.stubEnv('PAGESPEED_API_KEY', 'psi-env-0012');
     expect(await resolver().resolveServiceKey('pagespeed')).toEqual({
       service: 'pagespeed',
       apiKey: 'psi-env-0012',
@@ -269,7 +261,7 @@ describe('KeyResolver encrypted fallback file and service keys', () => {
   });
 
   it(`with ${KEY_FILE_SECRET_ENV} set, encrypts with that secret and needs it to read`, async () => {
-    process.env[KEY_FILE_SECRET_ENV] = 'docker-volume-secret-0014-long';
+    vi.stubEnv(KEY_FILE_SECRET_ENV, 'docker-volume-secret-0014-long');
     const apiKey = 'sk-openai-envsecret-0014';
     expect(await resolver().saveByokKey('openai', apiKey)).toBe('byok_file');
 
@@ -282,14 +274,14 @@ describe('KeyResolver encrypted fallback file and service keys', () => {
     // A container recreated with the same secret reads it back.
     expect(await resolver(noKeychain, path.join(root, 'fresh-config')).resolveKey('openai')).toMatchObject({ apiKey });
 
-    process.env[KEY_FILE_SECRET_ENV] = 'a-different-secret-0014-long';
+    vi.stubEnv(KEY_FILE_SECRET_ENV, 'a-different-secret-0014-long');
     expect(await resolver().resolveKey('openai')).toBeNull();
-    delete process.env[KEY_FILE_SECRET_ENV];
+    vi.stubEnv(KEY_FILE_SECRET_ENV, undefined);
     expect(await resolver().resolveKey('openai')).toBeNull();
   });
 
   it(`refuses to save with a too short ${KEY_FILE_SECRET_ENV} rather than write plain text`, async () => {
-    process.env[KEY_FILE_SECRET_ENV] = 'short';
+    vi.stubEnv(KEY_FILE_SECRET_ENV, 'short');
     await expect(resolver().saveByokKey('openai', 'sk-openai-short-0015')).rejects.toThrow(/at least 16 characters/);
     expect(await listFiles(root)).toEqual([]);
   });

@@ -1,4 +1,4 @@
-﻿import { describe, it, expect, afterEach } from 'vitest';
+﻿import { describe, it, expect, afterEach, vi } from 'vitest';
 import type http from 'http';
 import httpServer from 'http';
 import fs from 'fs';
@@ -11,7 +11,7 @@ const req = (headers: Record<string, string>) => ({ headers }) as unknown as htt
 
 describe('publicOrigin', () => {
   afterEach(() => {
-    delete process.env.PUBLIC_URL;
+    vi.unstubAllEnvs();
   });
 
   it('uses the host the visitor used', () => {
@@ -23,7 +23,7 @@ describe('publicOrigin', () => {
   });
 
   it('prefers PUBLIC_URL when it is valid', () => {
-    process.env.PUBLIC_URL = 'https://checkup.example.com/';
+    vi.stubEnv('PUBLIC_URL', 'https://checkup.example.com/');
     expect(publicOrigin(req({ host: 'localhost:3001' }))).toBe('https://checkup.example.com');
   });
 

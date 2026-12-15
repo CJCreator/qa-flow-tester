@@ -2,7 +2,7 @@
  * T-431: with Google sign-in (ADC) as the only AI access, GET /api/ai/settings reports configured, so the
  * Improved version buttons turn on. The credentials file is a stub in a scratch folder; nothing is read from it.
  */
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import http from 'http';
 import { promises as fs } from 'fs';
 import path from 'path';
@@ -37,7 +37,10 @@ function getSettings() {
 
 describe('AI settings with Google sign-in only (T-431)', () => {
   let server: RunnerServer;
-  const saved = process.env.GOOGLE_APPLICATION_CREDENTIALS;
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
 
   beforeAll(async () => {
     await fs.mkdir(scratch, { recursive: true });
@@ -52,21 +55,19 @@ describe('AI settings with Google sign-in only (T-431)', () => {
 
   afterAll(async () => {
     await server.stop();
-    if (saved === undefined) delete process.env.GOOGLE_APPLICATION_CREDENTIALS;
-    else process.env.GOOGLE_APPLICATION_CREDENTIALS = saved;
     await fs.rm(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   });
 
   it('reports configured when ADC works and no key is saved', async () => {
     await fs.writeFile(adcFile, '{}');
-    process.env.GOOGLE_APPLICATION_CREDENTIALS = adcFile;
+    vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', adcFile);
     const res = await getSettings();
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ configured: true, googleSignIn: true });
   });
 
   it('reports not configured with neither a key nor ADC', async () => {
-    process.env.GOOGLE_APPLICATION_CREDENTIALS = path.join(scratch, 'missing.json');
+    vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', path.join(scratch, 'missing.json'));
     const res = await getSettings();
     expect(res.body.configured).toBe(false);
     expect(res.body.googleSignIn).toBeUndefined();

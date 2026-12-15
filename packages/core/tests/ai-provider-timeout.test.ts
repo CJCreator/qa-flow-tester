@@ -371,12 +371,10 @@ describe('answered calls keep their behaviour', () => {
 describe('Gemini ADC token and fallback requests', () => {
   let realFetch: typeof fetch;
   let tmpDir: string;
-  let savedCreds: string | undefined;
   const options: AICompletionOptions = { timeoutMs: 50 };
 
   beforeEach(async () => {
     realFetch = globalThis.fetch;
-    savedCreds = process.env.GOOGLE_APPLICATION_CREDENTIALS;
     tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'qa-ai-timeout-'));
     const credPath = path.join(tmpDir, 'adc.json');
     await fs.writeFile(
@@ -388,13 +386,12 @@ describe('Gemini ADC token and fallback requests', () => {
         quota_project_id: 'test-project',
       })
     );
-    process.env.GOOGLE_APPLICATION_CREDENTIALS = credPath;
+    vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', credPath);
   });
 
   afterEach(async () => {
     globalThis.fetch = realFetch;
-    if (savedCreds === undefined) delete process.env.GOOGLE_APPLICATION_CREDENTIALS;
-    else process.env.GOOGLE_APPLICATION_CREDENTIALS = savedCreds;
+    vi.unstubAllEnvs();
     vi.useRealTimers();
     await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   });

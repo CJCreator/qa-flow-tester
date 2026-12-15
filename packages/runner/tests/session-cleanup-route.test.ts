@@ -12,6 +12,7 @@ import { RunnerServer } from '../src/server.js';
 import { GoogleOidcVerifier } from '../src/helpers/google-oidc-token.js';
 import type { KeysFetch } from '../src/helpers/firebase-token.js';
 import type { CheckupSchedule, ScheduleStore } from '../src/scheduler.js';
+import { testKeyResolver } from './helpers/test-key-store.js';
 
 const SA = 'qa-scheduler@proj.iam.gserviceaccount.com';
 const AUD = 'https://qa-cleanup.example.run.app';
@@ -103,6 +104,7 @@ describe('POST /api/runner/sessions/cleanup (ADR 0039, M3)', () => {
     sessionsDir = path.join(dataDir, 'sessions');
     await fs.mkdir(sessionsDir, { recursive: true });
     server = new RunnerServer({
+      keyResolver: testKeyResolver(),
       port: PORT,
       outputDir: path.join(scratch, 'report'),
       dataDir,
