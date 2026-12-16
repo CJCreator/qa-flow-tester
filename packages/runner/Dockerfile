@@ -1,6 +1,6 @@
 # The QA Tool: the runner, which drives real browsers, and the Wizard it serves, on one port. It builds on Playwright's image, whose version must match the `playwright` package in
 # the lockfile.
-FROM mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+FROM mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
 # Replace the base image's bundled Node (v26) with Node 22, the version pinned in .nvmrc. Playwright stays from the base.
 RUN set -eux; \
     apt-get update; \
