@@ -11,10 +11,10 @@
     "dev": "tsc --watch"
   },
   "dependencies": {
-    "@napi-rs/keyring": "^2.1.2",
+    "@napi-rs/keyring": "^2.1.3",
     "@qa/checkers": "workspace:*",
     "@qa/types": "workspace:*",
-    "mammoth": "1.13.0",
+    "mammoth": "1.13.1",
     "playwright": "1.65.1"
   },
   "devDependencies": {
